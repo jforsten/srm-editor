@@ -1,5 +1,5 @@
 <script setup>
-import { computed, markRaw, onBeforeUnmount, onMounted, reactive, ref, shallowRef, toRaw } from 'vue'
+import { computed, markRaw, onBeforeUnmount, onMounted, provide, reactive, ref, shallowRef, toRaw } from 'vue'
 import FieldEditor from './components/FieldEditor.vue'
 import HexView from './components/HexView.vue'
 import ModelMeta from './components/ModelMeta.vue'
@@ -7,6 +7,15 @@ import { decodeSrmBytes, encodeSrmText, loadSrm, RESERVED, saveSrm, sectionBytes
 import { BLOB_INFO, GROUP_ORDER, SECTION_INFO, sectionTitle } from './lib/labels.js'
 
 const model = shallowRef(null)
+
+// Current values of the open file's sections by block name, for editors that
+// show context from another section (the flight-mode table reads cpSettings).
+const srmBlocks = computed(() => {
+  const out = {}
+  for (const s of model.value?.sections ?? []) if (s.block && s.value) out[s.block.name] = s.value
+  return out
+})
+provide('srmBlocks', srmBlocks)
 const page = ref('meta')
 const showReserved = ref(false)
 const showHex = ref(false)
@@ -133,7 +142,7 @@ const pages = computed(() => {
     } else if (s.block) {
       const info = SECTION_INFO[s.block.name] ?? {}
       out.push({
-        id: s.key, section: s, field: s.block, parent: s, k: 'value', orig: s.origValue,
+        id: s.key, section: s, field: s.block, parent: s, k: 'value', orig: s.origValue, path: s.block.name,
         title: sectionTitle(s.block.name), internal: `${s.block.name} · section ${s.key}`,
         note: info.note, group: info.group ?? 'Other', changed: !!sectionStats.value[s.key]?.changed,
       })
@@ -160,6 +169,7 @@ function blobPages(s) {
     const info = infos[name] ?? {}
     out.push({
       id: `${s.key}/${name}${extra.general ? '#' : ''}`, section: s, field, parent, k, orig,
+      path: `${s.block.layout}:${path.filter((p) => p !== 'general').join('.')}`,
       title: info.title ?? field.name, note: info.note, group: info.group ?? 'Model',
       internal: `${name || 'root'}${extra.general ? ' (plain values)' : ''} · offset ${field.offset}, ${field.size} bytes`,
       changed: extra.keys
@@ -402,7 +412,7 @@ const fmt = (v) => (typeof v === 'string' ? JSON.stringify(v.length > 40 ? v.sli
             v-if="current.field"
             :key="current.id"
             :field="current.field" :parent="current.parent" :k="current.k" :orig="current.orig"
-            :show-reserved="showReserved" root
+            :show-reserved="showReserved" :path="current.path" root
           />
           <p v-if="current.field" class="hint">
             Changed values are highlighted. Hover a field for its type and range; double-click a changed field to

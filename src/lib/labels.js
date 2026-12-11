@@ -119,6 +119,106 @@ export function showsHex(name) {
   return /(Flags|Bits)$/.test(name)
 }
 
+// ---------------------------------------------------------------------------
+// Value names for the receiver formats (parameterVersion 0x04 / 0x05).
+//
+// The schema gives only field names. These meanings come from the receiver's
+// own forward-programming menus (as documented by the DSMTools project for
+// EdgeTX), checked against 132 receiver test files (83 v0x05, 49 v0x04).
+// Only facts are used from there; no code or text is copied.
+//
+// Paths are "<block>.<member>…" without array indices. Single-blob layouts
+// (AR636, DXe) get a "<layout>:" prefix and never match these rules.
+
+const CH_ROLE = ['Thr', 'Ail', 'Ele', 'Rud', 'Gear', 'Aux1', 'Aux2', 'Aux3', 'Aux4', 'Aux5', 'Aux6', 'Aux7']
+
+// Channel bytes count from 0 (0 = Ch1 throttle); 255 means not assigned.
+export const CHANNEL_OPTIONS = [
+  { value: 255, label: 'Off' },
+  ...Array.from({ length: 20 }, (_, i) => ({ value: i, label: `Ch${i + 1}${CH_ROLE[i] ? ' ' + CH_ROLE[i] : ''}` })),
+]
+
+export function channelName(v) {
+  return CHANNEL_OPTIONS.find((o) => o.value === v)?.label ?? `#${v}`
+}
+
+const fmOptions = (zeroLabel) => [
+  { value: 0, label: zeroLabel },
+  ...Array.from({ length: 10 }, (_, i) => ({ value: i + 1, label: `FM${i + 1}` })),
+]
+const offOn = [
+  { value: 0, label: 'Off' },
+  { value: 1, label: 'On' },
+]
+
+const ENUM_RULES = [
+  {
+    test: /(^|\.)(flightModeCh|panicSource|sourceCh|gainChannel|gainChannelSafe|mixMaster|mixSlave|mixRateChannel|nosewheelChannel|gearChannel)$/,
+    options: CHANNEL_OPTIONS,
+  },
+  {
+    test: /\.maxFlightModes$/,
+    options: Array.from({ length: 10 }, (_, i) => ({
+      value: i,
+      label: i === 0 ? 'FM1 only' : `FM1–FM${i + 1} (${i + 1} modes)`,
+    })),
+    note: 'Enabled flight modes: the number of the last enabled mode, counted from 0.',
+  },
+  { test: /\.panicFlightMode$/, options: fmOptions('Off') },
+  {
+    test: /\.handLaunchAssistFlightMode$/,
+    options: fmOptions('Off'),
+    note: 'Inferred: presets with hand launch use 1, and only their FM1 has the hand-launch flag.',
+  },
+  {
+    test: /advancedGainChannel\.mode$/,
+    options: [
+      { value: 0, label: 'AS3X' },
+      { value: 1, label: 'SAFE' },
+    ],
+  },
+  {
+    test: /advancedGainChannel\.axis$/,
+    options: ['Roll', 'Pitch', 'Yaw', 'All'].map((label, value) => ({ value, label })),
+  },
+  { test: /\.(panicDelay|stabilityEnabled|safeEnabled|bindPlugSafeToggle)$/, options: offOn },
+  {
+    test: /\.is(Rate|Attitude)GainAdjustable$/,
+    options: [
+      { value: 0, label: 'Fixed' },
+      { value: 1, label: 'Adjustable' },
+    ],
+    note: 'Fixed, or adjustable in flight with a gain channel.',
+  },
+]
+
+// { options: [{value, label}], note? } for fields with named values, else null.
+export function fieldEnum(path) {
+  if (!path || path.includes(':')) return null
+  return ENUM_RULES.find((r) => r.test.test(path)) ?? null
+}
+
+// Per-flight-mode feature flags (generalStabilitySettings.stabilityFeatures).
+// The bits follow the order of the receiver's F-Mode Setup menu.
+export const FEATURE_FLAGS = [
+  { bit: 0x01, key: 'as3x', label: 'AS3X' },
+  { bit: 0x08, key: 'panic', label: 'Panic' },
+  { bit: 0x10, key: 'highThr', label: 'High thr→pitch', note: 'Which of 0x10/0x20 is high and which low is inferred from the menu order.' },
+  { bit: 0x20, key: 'lowThr', label: 'Low thr→pitch', note: 'Which of 0x10/0x20 is high and which low is inferred from the menu order.' },
+  { bit: 0x40, key: 'hla', label: 'Hand launch', note: 'Inferred: set only in presets that enable hand-launch assist.' },
+]
+export const SAFE_MODE_MASK = 0x06
+export const SAFE_MODES = [
+  { value: 0x00, label: 'Off' },
+  { value: 0x02, label: 'Self-level' },
+  { value: 0x04, label: 'Envelope' },
+]
+export const KNOWN_FEATURE_BITS = 0x7f
+
+export function isFeatureFlags(path) {
+  return !!path && !path.includes(':') && /^generalStabilitySettings\.stabilityFeatures$/.test(path)
+}
+
 // In this format, channel/source selectors use 255 for "not assigned".
 export function isChannelLike(name) {
   return /(Ch|Channel|Source|ID|Master|Slave)$/.test(name) && !/^[xyz]Source$/.test(name)

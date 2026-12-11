@@ -61,9 +61,9 @@ button:hover:not(:disabled), .button:hover { border-color: var(--accent); }
 button:disabled { opacity: 0.45; cursor: default; }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 button.link { border: 0; padding: 0 0.3rem; background: none; color: var(--accent); font-size: 0.85em; }
-button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-input, textarea {
+input, textarea, select {
   font: inherit;
   color: var(--text);
   background: var(--input-bg);
@@ -221,3 +221,27 @@ table.changes td:nth-child(n + 2) { font-family: var(--mono); }
 .text-field { display: flex; flex-direction: column; gap: 0.3rem; }
 .text-field input { font-family: var(--mono); max-width: 26rem; }
 .text-field.changed input { background: var(--changed); border-color: var(--changed-border); }
+
+/* Named values (drop-downs) */
+.num select { width: 100%; padding: 0.2rem 0.3rem; }
+.kv .num select { max-width: 11rem; }
+.num.changed select { background: var(--changed); border-color: var(--changed-border); }
+.row-inputs .num.named { width: 7.2rem; }
+table.grid .num select { width: 7.6rem; }
+
+/* Flight-mode features table */
+.features-switch { margin: 0.2rem 0 0.5rem; }
+.features-grid td { text-align: center; }
+.features-grid input[type='checkbox'] { width: 1rem; height: 1rem; accent-color: var(--accent); }
+.features-grid td.changed { background: var(--changed); }
+.features-grid td.changed select { background: var(--changed); border-color: var(--changed-border); }
+.features-grid tr.disabled { opacity: 0.45; }
+.features-grid tr.changed th { color: var(--changed-border); font-weight: 600; }
+.features-grid td.raw { position: relative; text-align: left; }
+.features-grid td.raw { white-space: nowrap; }
+.features-grid td.raw .num { display: inline-flex; flex-direction: row; align-items: center; gap: 0.35rem; }
+.features-grid td.raw .num input { width: 4.2rem; }
+.features-grid td.raw .hex-hint { position: static; margin-left: 0.3rem; }
+.features-note { font-size: 0.8rem; margin: 0.4rem 0 0; }
+.raw-rows { margin-top: 0.6rem; }
+.raw-rows > summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }

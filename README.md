@@ -50,8 +50,9 @@ saves byte-for-byte identical (`npm run verify` checks this).
 | `src/lib/schemaD9.js` | Reconstructed AR636-family blob layout |
 | `src/lib/schemaEF.js` | DXe transmitter blob schema |
 | `src/lib/srm.js` | `.srm` load/save, binary codec, `sectionData`, JSON writers, text encoding |
-| `src/lib/labels.js` | Page titles and row/column labels |
+| `src/lib/labels.js` | Page titles, row/column labels, named values for receiver fields |
 | `src/components/FieldEditor.vue` | Generic editor that renders any schema field |
+| `src/components/FeatureTable.vue` | Per-flight-mode feature flags as a table |
 
 The version 0x04 schema text in the exe leaves out one C alignment byte, in
 `cpSettings` before the 16-bit `outputScaler`. Spektrum's own `sectionData`
@@ -100,6 +101,42 @@ curves, differential). A large block that contains sub-blocks gets one page
 per sub-block. Its loose values are collected on a "general" page (Model,
 Model type & trims), which edits the same bytes.
 
+### Named values (receiver files, 0x04 / 0x05)
+
+The schema gives only field names, so value meanings were taken from the
+receiver's forward-programming menus, as documented by
+[frankiearzu/DSMTools](https://github.com/frankiearzu/DSMTools) (EdgeTX
+forward programming). They were then checked against all of Spektrum's
+receiver presets. Only facts are used from DSMTools, not its code or text.
+
+- **Channels** (`flightModeCh`, `panicSource`, `sourceCh`, `gainChannel`,
+  `mixMaster`/`mixSlave`, nosewheel channels…) count from 0: 0 = Ch1
+  throttle, 4 = Ch5 gear, 5 = Ch6 Aux1. 255 means off. They are shown as
+  drop-downs (Ch1 Thr … Ch20).
+- **Flight modes:** `maxFlightModes` is the last enabled mode counted from 0
+  (2 = FM1–FM3). `panicFlightMode` and `handLaunchAssistFlightMode` use
+  0 = off, n = FMn.
+- **Gain channels:** `advancedGainChannel.mode` 0 = AS3X, 1 = SAFE;
+  `axis` 0/1/2 = roll/pitch/yaw, 3 = all. `is…GainAdjustable` 0 = fixed,
+  1 = adjustable.
+- **Feature flags:** `stabilityFeatures` (one value per flight mode) is
+  shown as a table, with bits in the order of the receiver's F-Mode Setup
+  menu:
+  - 0x01 AS3X;
+  - 0x02 SAFE self-level, 0x04 SAFE envelope;
+  - 0x08 panic;
+  - 0x10 / 0x20 high / low throttle-to-pitch;
+  - 0x40 hand-launch assist.
+
+  Spektrum's Apprentice preset decodes to beginner = self-level + panic,
+  intermediate = envelope + panic and experienced = AS3X + panic, as
+  expected.
+
+Inferred and marked with "?" in the table: which of 0x10/0x20 is high or
+low, and the hand-launch bit. Every value in the 132 receiver files is in
+these lists. A value outside a list is still shown ("n (unknown)") and is
+kept on save.
+
 ### Saving
 
 Each file keeps its own layout on save: Qt-indented with sorted keys, or
@@ -129,9 +166,10 @@ For each file it checks that:
 ## Caveats
 
 - Field names and types come from Spektrum's own schema. What the values
-  *mean* (units, enums, flag bits) is not documented. The labels *FM n*,
-  *Roll/Pitch/Yaw* and *Roll/Pitch* are inferred from array shapes and
-  field names.
+  *mean* is not documented by Spektrum. The named values above come from
+  the receiver's menus and the presets; everything else is shown as
+  numbers. The labels *FM n*, *Roll/Pitch/Yaw* and *Roll/Pitch* are
+  inferred from array shapes and field names.
 - Load an edited model into the receiver only with props off, and check
   every control surface and stabilization direction before flying.
 - Not affiliated with or endorsed by Horizon Hobby / Spektrum.

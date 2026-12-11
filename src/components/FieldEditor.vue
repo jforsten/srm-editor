@@ -8,8 +8,9 @@
 //   { complex }[n]   -> tabs, one element at a time
 import { computed, ref } from 'vue'
 import NumInput from './NumInput.vue'
+import FeatureTable from './FeatureTable.vue'
 import { RESERVED } from '../lib/srm.js'
-import { dimLabels, humanize, isTextField } from '../lib/labels.js'
+import { dimLabels, humanize, isFeatureFlags, isTextField } from '../lib/labels.js'
 
 defineOptions({ name: 'FieldEditor' })
 
@@ -20,7 +21,11 @@ const props = defineProps({
   orig: { default: undefined },
   showReserved: { type: Boolean, default: false },
   root: { type: Boolean, default: false },
+  // "<block>.<member>…" without array indices; picks named values (labels.js).
+  path: { type: String, default: '' },
 })
+
+const sub = (name) => (props.path ? `${props.path}.${name}` : name)
 
 const f = computed(() => props.field)
 const value = computed(() => props.parent[props.k])
@@ -32,6 +37,7 @@ const visible = (block) => block.children.filter((c) => props.showReserved || !R
 const kind = computed(() => {
   const fld = f.value
   if (!fld.isBlock) {
+    if (isFeatureFlags(props.path) && (fld.dims.length === 1 || fld.dims.length === 2)) return 'features'
     if (isTextField(fld)) return 'text'
     if (fld.dims.length === 0) return 'scalar'
     if (fld.dims.length === 1) return 'row'
@@ -92,8 +98,20 @@ function setText(ev) {
   <!-- scalar -->
   <NumInput
     v-if="kind === 'scalar'"
-    :parent="parent" :k="k" :type="f.type" :name="f.name" :orig="orig" :label="label"
+    :parent="parent" :k="k" :type="f.type" :name="f.name" :orig="orig" :label="label" :path="path"
   />
+
+  <!-- per-flight-mode feature flags (receiver formats) -->
+  <div v-else-if="kind === 'features'" class="field" :class="{ changed }">
+    <div class="field-title">{{ label }} <code>{{ f.type }}[{{ f.dims.join('][') }}]</code></div>
+    <FeatureTable
+      :flags="f.dims.length === 2 ? value[0] : value" :orig="f.dims.length === 2 ? o(0) : orig" :type="f.type"
+    />
+    <details v-if="f.dims.length === 2" class="raw-rows">
+      <summary>All {{ f.dims[0] }} rows as numbers (rows 2–{{ f.dims[0] }} are 0x1 in every Spektrum preset)</summary>
+      <FieldEditor :field="f" :parent="parent" :k="k" :orig="orig" :path="`${path}#raw`" />
+    </details>
+  </div>
 
   <!-- text in a byte array -->
   <label v-else-if="kind === 'text'" class="field text-field" :class="{ changed }">
@@ -107,7 +125,7 @@ function setText(ev) {
     <div class="row-inputs">
       <NumInput
         v-for="(lbl, i) in rowLabels" :key="i"
-        :parent="value" :k="i" :type="f.type" :name="f.name" :orig="o(i)" :label="lbl"
+        :parent="value" :k="i" :type="f.type" :name="f.name" :orig="o(i)" :label="lbl" :path="path"
       />
     </div>
   </div>
@@ -124,7 +142,7 @@ function setText(ev) {
           <tr v-for="(r, i) in rowLabels" :key="i">
             <th>{{ r }}</th>
             <td v-for="(c, j) in colLabels" :key="j">
-              <NumInput :parent="value[i]" :k="j" :type="f.type" :name="f.name" :orig="o(i, j)" />
+              <NumInput :parent="value[i]" :k="j" :type="f.type" :name="f.name" :orig="o(i, j)" :path="path" />
             </td>
           </tr>
         </tbody>
@@ -140,12 +158,13 @@ function setText(ev) {
         <NumInput
           v-for="c in seg.items" :key="c.key"
           :parent="value" :k="c.key" :type="c.type" :name="c.name" :orig="o(c.key)" :label="humanize(c.name)"
+          :path="sub(c.name)"
         />
       </div>
       <FieldEditor
         v-else
         :field="seg.items[0]" :parent="value" :k="seg.items[0].key" :orig="o(seg.items[0].key)"
-        :show-reserved="showReserved"
+        :show-reserved="showReserved" :path="sub(seg.items[0].name)"
       />
     </template>
   </component>
@@ -176,13 +195,13 @@ function setText(ev) {
             <template v-if="f.dims.length === 2">
               <template v-for="(c, j) in colLabels" :key="j">
                 <td v-for="kid in kids" :key="kid.key">
-                  <NumInput :parent="value[i][j]" :k="kid.key" :type="kid.type" :name="kid.name" :orig="o(i, j, kid.key)" />
+                  <NumInput :parent="value[i][j]" :k="kid.key" :type="kid.type" :name="kid.name" :orig="o(i, j, kid.key)" :path="sub(kid.name)" />
                 </td>
               </template>
             </template>
             <template v-else>
               <td v-for="kid in kids" :key="kid.key">
-                <NumInput :parent="value[i]" :k="kid.key" :type="kid.type" :name="kid.name" :orig="o(i, kid.key)" />
+                <NumInput :parent="value[i]" :k="kid.key" :type="kid.type" :name="kid.name" :orig="o(i, kid.key)" :path="sub(kid.name)" />
               </td>
             </template>
           </tr>
@@ -207,11 +226,13 @@ function setText(ev) {
           <NumInput
             v-for="c in seg.items.filter(isScalarPrim)" :key="c.key"
             :parent="value[tab]" :k="c.key" :type="c.type" :name="c.name" :orig="o(tab, c.key)" :label="humanize(c.name)"
+            :path="sub(c.name)"
           />
         </div>
         <FieldEditor
           v-for="c in seg.items.filter((x) => !isScalarPrim(x))" :key="c.key"
           :field="c" :parent="value[tab]" :k="c.key" :orig="o(tab, c.key)" :show-reserved="showReserved"
+          :path="sub(c.name)"
         />
       </template>
     </div>

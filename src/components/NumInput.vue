@@ -1,9 +1,10 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { TYPE_RANGE } from '../lib/srm.js'
-import { isChannelLike, showsHex } from '../lib/labels.js'
+import { fieldEnum, isChannelLike, showsHex } from '../lib/labels.js'
 
 // Edits parent[k] in place; `orig` is the value when the file was opened.
+// Fields with named values (see fieldEnum) are shown as a drop-down.
 const props = defineProps({
   parent: { type: [Object, Array], required: true },
   k: { type: [String, Number], required: true },
@@ -11,7 +12,24 @@ const props = defineProps({
   name: { type: String, default: '' },
   orig: { type: Number, default: undefined },
   label: { type: String, default: '' },
+  path: { type: String, default: '' },
 })
+
+const named = computed(() => fieldEnum(props.path))
+// The listed values, plus the current and original values if they are not
+// listed, so that an unknown value is shown as-is and never changed silently.
+const options = computed(() => {
+  if (!named.value) return []
+  const opts = named.value.options.slice()
+  for (const v of [value.value, props.orig]) {
+    if (v !== undefined && !opts.some((o) => o.value === v)) opts.push({ value: v, label: `${v} (unknown)` })
+  }
+  return opts
+})
+const nameOf = (v) => options.value.find((o) => o.value === v)?.label ?? String(v)
+function pick(ev) {
+  props.parent[props.k] = Number(ev.target.value)
+}
 
 const range = computed(() => TYPE_RANGE[props.type] ?? [-Infinity, Infinity])
 const value = computed(() => props.parent[props.k])
@@ -43,18 +61,27 @@ function revert() {
 
 const title = computed(() => {
   const parts = [`${props.type}, ${range.value[0]}..${range.value[1]}`]
+  if (named.value) parts.push(`stored value ${value.value}`)
+  if (named.value?.note) parts.push(named.value.note)
   if (showsHex(props.name)) parts.push(`hex 0x${(value.value >>> 0).toString(16).toUpperCase()}`)
-  if (isChannelLike(props.name)) parts.push('255 = not assigned')
-  if (changed.value) parts.push(`was ${props.orig} (double-click to revert)`)
+  if (!named.value && isChannelLike(props.name)) parts.push('255 = not assigned')
+  if (changed.value) {
+    const was = named.value ? `${nameOf(props.orig)} (${props.orig})` : props.orig
+    parts.push(`was ${was} (double-click to revert)`)
+  }
   if (invalid.value) parts.push('invalid: press Esc to cancel')
   return parts.join(' · ')
 })
 </script>
 
 <template>
-  <label class="num" :class="{ changed, invalid }" :title="title">
+  <label class="num" :class="{ changed, invalid, named: !!named }" :title="title" @dblclick="revert">
     <span v-if="label" class="num-label">{{ label }}</span>
+    <select v-if="named" :value="value" :aria-label="label || name" @change="pick">
+      <option v-for="o in options" :key="o.value" :value="o.value">{{ o.label }}</option>
+    </select>
     <input
+      v-else
       v-model="text"
       inputmode="numeric"
       spellcheck="false"
@@ -62,9 +89,8 @@ const title = computed(() => {
       @change="commit"
       @keydown.enter="commit"
       @keydown.esc="text = String(value); invalid = false"
-      @dblclick="revert"
     />
-    <span v-if="showsHex(name)" class="hex-hint">0x{{ (value >>> 0).toString(16).toUpperCase() }}</span>
-    <span v-else-if="isChannelLike(name) && value === 255" class="hex-hint">off</span>
+    <span v-if="!named && showsHex(name)" class="hex-hint">0x{{ (value >>> 0).toString(16).toUpperCase() }}</span>
+    <span v-else-if="!named && isChannelLike(name) && value === 255" class="hex-hint">off</span>
   </label>
 </template>
