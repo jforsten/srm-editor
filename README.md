@@ -1,0 +1,143 @@
+# SRM Editor
+
+A browser editor for Spektrum receiver model files (`.srm`), the files Spektrum
+Programmer saves and loads with **Save/Load model** for receivers like the
+AR637T+. Everything runs locally in the browser: files are never uploaded.
+
+```
+npm install
+npm run dev                                # http://localhost:5173
+npm run build                              # static site in dist/
+npm run verify -- model.srm some/folder    # offline codec check (files or folders)
+```
+
+## Supported formats
+
+| Format | Receivers (product code) | Layout source | Editing |
+|---|---|---|---|
+| Sectioned, parameter version 0x05, 13 sections | AR637T/AR637TA (0x83), and the 0x89, 0x8D, 0x6C, 0x6B, 0x6E presets | schema embedded in SpmProgrammer.exe | all fields |
+| Sectioned, parameter version 0x04, 8 sections | earlier Smart AR637T / AR630 / AR631 / AR8360T presets | schema embedded in SpmProgrammer.exe, plus one alignment byte | all fields |
+| Single blob `rawData`, 1856 bytes | AR636 (0xD9), AR9350 (0xDB) | reconstructed (see below) | all fields |
+| Single blob `rawData`, 1564 bytes | DXe transmitter (0xEF, parameter versions 0x00/0x01) | schema embedded in SpmProgrammer.exe | all fields |
+| Anything else | n/a | n/a | metadata and raw hex |
+
+## How it works
+
+An AR637T-family `.srm` is Qt JSON that holds each settings block twice:
+
+- `rawSectionData`: 13 hex blobs, the receiver's memory image per section.
+  This is what Spektrum Programmer writes to the receiver and checks by CRC.
+- `sectionData`: the same data decoded into named fields.
+
+Spektrum Programmer embeds the binary layout of every section as a small
+schema language (`receiverSettings: { orientation: { xSource: u8, … } … }`).
+`src/lib/schemaV5.js` is that schema for `parameterVersion` `0x05`, taken
+from SpmProgrammer.exe in binary order, so its 13 blocks match sections
+`"0"`…`"12"`.
+
+On open, the editor decodes the raw bytes with the schema (packed,
+little-endian). It warns if the result differs from the file's own
+`sectionData`. On save, it re-encodes the raw bytes over the original ones,
+so bytes the schema does not cover are kept. It then regenerates
+`sectionData` and writes the JSON in Qt's indented format. An unedited file
+saves byte-for-byte identical (`npm run verify` checks this).
+
+| File | Role |
+|---|---|
+| `src/lib/schema.js` | Schema parser, a port of `spmlinux/schema.py` |
+| `src/lib/schemaV5.js` | Section schema for parameter version 0x05 |
+| `src/lib/schemaV4.js` | Section schema for parameter version 0x04 |
+| `src/lib/schemaD9.js` | Reconstructed AR636-family blob layout |
+| `src/lib/schemaEF.js` | DXe transmitter blob schema |
+| `src/lib/srm.js` | `.srm` load/save, binary codec, `sectionData`, JSON writers, text encoding |
+| `src/lib/labels.js` | Page titles and row/column labels |
+| `src/components/FieldEditor.vue` | Generic editor that renders any schema field |
+
+The version 0x04 schema text in the exe leaves out one C alignment byte, in
+`cpSettings` before the 16-bit `outputScaler`. Spektrum's own `sectionData`
+calls it `_padding`, and with it the block is exactly the 2484 bytes of the
+raw section. One block also has two members named `rfu`, so every member
+gets a unique key (`rfu`, `rfu#2`) to keep them apart.
+
+### AR636-family files (0xD9 / 0xDB)
+
+These files hold one 1856-byte `rawData` image. Spektrum Programmer decodes
+it in C++ rather than from an embedded schema, so `schemaD9.js` was
+reconstructed:
+
+- Member order comes from the exe's field-name strings, which are stored in
+  serialization order.
+- Offsets and types were fitted against the decoded `data` block that seven
+  of Spektrum's presets carry. All 6713 decoded values match.
+
+Two names in `data` could not be placed:
+
+- `mixes[].mixMaster.trimEnabled` is a flag inside the `mixMaster` byte. It
+  is 0 in every sample, so its bit is unknown, and the editor shows the
+  whole byte.
+- `autopilot.geoRadius` is an older Programmer's 16-bit view of the
+  `thrustLimit` and `pitchOffset` bytes.
+
+In the editor the blob's nine blocks (system, axes, surfaces, mixes, servo,
+differential, autopilot, model, legacy gains) appear as separate pages.
+When a setting changes, the file's `data` copy is left out of the saved
+file, because it would no longer match. Spektrum's own default models carry
+no such copy.
+
+### DXe transmitter files (0xEF)
+
+DXe files hold one 1564-byte `rawData` image. Unlike the AR636 blob, this
+layout is embedded in SpmProgrammer.exe: it is the
+`root: { model: { boundType, modelNum, cp: { … }, frameRate, channelPhasing } }`
+block at file offset 0x13f2a0. 49 of Spektrum's DXe presets carry a decoded
+`data` copy, and all 45570 of its values match the decode. The same layout
+covers parameter versions 0x00 and 0x01.
+
+The editor shows the blob as pages: Model, Model type & trims, the input
+blocks (trainer, flight modes, analog and digital inputs, trims) and the
+output blocks (servos, dual rates & expo, throttle cut, throttle and pitch
+curves, differential). A large block that contains sub-blocks gets one page
+per sub-block. Its loose values are collected on a "general" page (Model,
+Model type & trims), which edits the same bytes.
+
+### Saving
+
+Each file keeps its own layout on save: Qt-indented with sorted keys, or
+the one-line style of the older files. CRLF line endings, a BOM, lowercase
+hex and Windows-1252 text (used in a few presets) are all preserved. A
+partial `sectionData` is not completed. An unchanged file saves
+byte-identical.
+
+### Test corpus
+
+`npm run verify` passes on 334 files:
+
+- an AR637T+ model;
+- Spektrum Programmer's 10 default models;
+- Spektrum's public preset archive: AR636, AS3X+, Smart and DXe presets.
+
+Every file except one decodes field by field. The exception is Spektrum's
+"Open Stock" default, which has no product code.
+
+For each file it checks that:
+
+- the decode agrees with every decoded copy the file carries;
+- an unedited save is byte-identical;
+- a single field edit changes exactly one byte, and the file reloads
+  consistent.
+
+## Caveats
+
+- Field names and types come from Spektrum's own schema. What the values
+  *mean* (units, enums, flag bits) is not documented. The labels *FM n*,
+  *Roll/Pitch/Yaw* and *Roll/Pitch* are inferred from array shapes and
+  field names.
+- Load an edited model into the receiver only with props off, and check
+  every control surface and stabilization direction before flying.
+- Not affiliated with or endorsed by Horizon Hobby / Spektrum.
+
+## Credits and license
+
+The schema parser is a JavaScript port of `spmlinux/schema.py` from
+[pefman/REA-Spektrum-PC-Programmer](https://github.com/pefman/REA-Spektrum-PC-Programmer),
+which is GPL-3.0. This project is therefore also GPL-3.0 (see `LICENSE`).
