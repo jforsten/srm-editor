@@ -265,6 +265,11 @@ export const ORIENTATIONS = ORIENT_NAMES.map(([label, pins], i) => {
 export function findOrientation(v) {
   return v ? ORIENTATIONS.find((o) => o.x === v.xSource && o.y === v.ySource && o.z === v.zSource) ?? null : null
 }
+// The Model setup page (cpSettings), which gets the surface-layout picture.
+export function isModelSetup(path) {
+  return path === 'cpSettings'
+}
+
 export function isOrientation(path) {
   return !!path && !path.includes(':') && /^(receiverSettings\.)?orientation$/.test(path)
 }

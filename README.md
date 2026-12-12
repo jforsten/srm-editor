@@ -55,6 +55,9 @@ saves byte-for-byte identical (`npm run verify` checks this).
 | `src/components/FeatureTable.vue` | Per-flight-mode feature flags as a table |
 | `src/components/OrientationPicker.vue` | Receiver mounting as one of the 24 positions |
 | `src/components/OrientationIcon.vue` | SVG picture of one mounting position |
+| `src/components/ModelLayout.vue`, `AircraftLayout.vue` | Model setup: surface layout picture, port table, gallery |
+| `src/lib/surfaces.js` | Reads the surface layout from the port weights |
+| `src/lib/view3d.js` | Shared 3D view and airplane outlines for the pictures |
 
 The version 0x04 schema text in the exe leaves out one C alignment byte, in
 `cpSettings` before the 16-bit `outputScaler`. Spektrum's own `sectionData`
@@ -159,6 +162,37 @@ Inferred and marked with "?" in the table: which of 0x10/0x20 is high or
 low, and the hand-launch bit. Every value in the 133 receiver files (the
 132 presets plus one real AR637T+ setup) is in these lists. A value outside
 a list is still shown ("n (unknown)") and is kept on save.
+
+### Model setup picture (receiver files)
+
+The receiver stores no wing or tail type. Each output port in
+`cpSettings.surfaceSettings` has a throttle weight and axis weights
+(roll / pitch / yaw), and the Model setup page reads the layout from them:
+
+| Port weights | Drawn as |
+|---|---|
+| throttle | motor (propeller) |
+| roll only | aileron; two ports = dual ailerons |
+| pitch only | elevator; two ports = dual elevators |
+| yaw only | rudder; two ports = twin rudders |
+| roll + pitch | elevons when there is no separate aileron, tailerons when there is |
+| pitch + yaw | V-tail (ruddervators) |
+
+- **The picture:** it uses the same view as the orientation pictures. Each
+  surface is coloured by its gyro axis and labelled with its port. A table
+  lists each port with its input channel and weights.
+- **Live updates:** the picture follows edits to the surface table. A port
+  with any other combination is listed as an unusual mix.
+- **Gallery:** a reference gallery shows the seven layouts the editor
+  recognises, with the current one highlighted.
+- **Sides of a pair:** the file does not say which port of a pair is left or
+  right. The picture uses the usual Spektrum port order, which is also
+  DSMTools' Plane Setup default: right aileron P2, left P6; elevons and
+  V-tail left on the lower port.
+- **Flaps:** flaps have no gyro axis, so they cannot be seen.
+- **Test files:** they contain 124 normal, 7 dual-aileron and 2 delta
+  layouts. The drawings are the editor's own; DSMTools' `wt_*` / `tt_*`
+  images were used only as a guide to which layouts exist.
 
 ### Saving
 

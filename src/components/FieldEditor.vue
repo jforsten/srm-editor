@@ -10,8 +10,9 @@ import { computed, ref } from 'vue'
 import NumInput from './NumInput.vue'
 import FeatureTable from './FeatureTable.vue'
 import OrientationPicker from './OrientationPicker.vue'
+import ModelLayout from './ModelLayout.vue'
 import { RESERVED } from '../lib/srm.js'
-import { dimLabels, humanize, isFeatureFlags, isOrientation, isTextField } from '../lib/labels.js'
+import { dimLabels, humanize, isFeatureFlags, isModelSetup, isOrientation, isTextField } from '../lib/labels.js'
 
 defineOptions({ name: 'FieldEditor' })
 
@@ -155,6 +156,7 @@ function setText(ev) {
   <component :is="root ? 'div' : 'fieldset'" v-else-if="kind === 'block'" class="block" :class="{ changed, root }">
     <legend v-if="!root">{{ label }}</legend>
     <OrientationPicker v-if="isOrientation(path)" :value="value" :orig="orig" />
+    <ModelLayout v-if="isModelSetup(path) && value.surfaceSettings" :cp="value" />
     <template v-for="(seg, si) in segments" :key="si">
       <div v-if="seg.scalars" class="kv">
         <NumInput

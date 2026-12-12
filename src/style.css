@@ -280,3 +280,40 @@ table.grid .num select { width: 7.6rem; }
 .orient-icon .w1 { stroke: #7a4a2a; }
 .orient-icon .w2 { stroke: #d63c3c; }
 .orient-icon .w3 { stroke: #f0a030; }
+
+/* Model setup: surface layout */
+.model-layout { margin-bottom: 1rem; }
+.model-layout-main { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.6rem 1.2rem; }
+.model-layout-main > div { flex: 1 1 20rem; }
+.model-layout-title { font-weight: 600; margin-bottom: 0.4rem; }
+.model-layout-ports { border-collapse: collapse; font-size: 0.85rem; }
+.model-layout-ports th { text-align: left; font-family: var(--mono); padding: 0.1rem 0.6rem 0.1rem 0; }
+.model-layout-ports td { padding: 0.1rem 0.8rem 0.1rem 0; }
+.model-layout-note { font-size: 0.8rem; margin: 0.5rem 0 0; max-width: 36rem; }
+.swatch { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 2px; margin: 0 0.3rem -0.05rem 0.15rem; background: var(--muted); }
+.model-layout-all { margin-top: 0.5rem; }
+.model-layout-all > summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
+.model-layout-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.4rem; margin-top: 0.5rem; }
+.model-layout-grid .tile {
+  display: flex; flex-direction: column; align-items: center; gap: 0.1rem; padding: 0.3rem;
+  border: 1px solid var(--border); border-radius: 6px; color: var(--muted); font-size: 0.75rem;
+}
+.model-layout-grid .tile.active { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+
+.layout-icon { width: 100%; max-width: 10rem; height: auto; display: block; }
+.layout-icon.big { width: 20rem; max-width: 100%; }
+.layout-icon .plane { fill: color-mix(in srgb, var(--muted) 22%, transparent); stroke: var(--muted); stroke-width: 0.12; stroke-linejoin: round; }
+.layout-icon .plane.fin { fill: color-mix(in srgb, var(--muted) 38%, var(--panel)); }
+.layout-icon .surf { stroke: var(--text); stroke-width: 0.06; stroke-linejoin: round; }
+.layout-icon .prop-disc { fill: color-mix(in srgb, var(--muted) 12%, transparent); stroke: var(--muted); stroke-width: 0.06; stroke-dasharray: 0.25 0.2; }
+.layout-icon .prop-blade { stroke: var(--text); stroke-width: 0.22; stroke-linecap: round; fill: none; }
+.layout-icon .port-label {
+  font: 600 1.05px var(--mono); fill: var(--text); text-anchor: middle; dominant-baseline: middle;
+  paint-order: stroke; stroke: var(--panel); stroke-width: 0.3; stroke-linejoin: round;
+}
+.r-roll { fill: #f08c2e; background: #f08c2e; }
+.r-pitch { fill: #3b8eea; background: #3b8eea; }
+.r-yaw { fill: #2fb36d; background: #2fb36d; }
+.r-mix { fill: #a35ee8; background: #a35ee8; }
+.r-motor { background: var(--text); }
+.r-odd { background: var(--danger); }
