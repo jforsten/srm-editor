@@ -190,6 +190,17 @@ const ENUM_RULES = [
     ],
     note: 'Fixed, or adjustable in flight with a gain channel.',
   },
+  {
+    // Confirmed on a real AR637T+: ports 1–4 set to 11 ms stored 2, ports 5–6
+    // at 22 ms stored 1. The receiver menu also offers 5.5 ms; its stored
+    // code is unknown (no test file uses it).
+    test: /^servoFramerate\.servoFramerate$/,
+    options: [
+      { value: 1, label: '22 ms' },
+      { value: 2, label: '11 ms' },
+    ],
+    note: '11 ms needs digital servos; 22 ms works with any servo.',
+  },
 ]
 
 // { options: [{value, label}], note? } for fields with named values, else null.
@@ -217,6 +228,45 @@ export const KNOWN_FEATURE_BITS = 0x7f
 
 export function isFeatureFlags(path) {
   return !!path && !path.includes(':') && /^generalStabilitySettings\.stabilityFeatures$/.test(path)
+}
+
+// Receiver mounting (orientation block). xSource / ySource / zSource each pick
+// the sensor axis that reads the aircraft's X (forward), Y (right) and Z (down)
+// axis: 0 +X, 1 −X, 2 +Y, 3 −Y, 4 +Z, 5 −Z. Position names and order follow the
+// receiver's Orientation menu (Pos 1–24); Pos 1 (label up, pins back) is the
+// identity 0/2/4. Confirmed on a real AR637T+ mounted label up, pins forward
+// (1/3/4 = Pos 5); every value in the test files is one of these positions.
+// Mirroring left and right gives the same results for all checked files, so
+// positions with "left" or "right" in them are not confirmed.
+const DIR = { front: [1, 0, 0], back: [-1, 0, 0], right: [0, 1, 0], left: [0, -1, 0], down: [0, 0, 1], up: [0, 0, -1] }
+const ORIENT_NAMES = [
+  ['up', 'back'], ['left', 'back'], ['down', 'back'], ['right', 'back'],
+  ['up', 'front'], ['left', 'front'], ['down', 'front'], ['right', 'front'],
+  ['up', 'left'], ['back', 'left'], ['down', 'left'], ['front', 'left'],
+  ['up', 'right'], ['back', 'right'], ['down', 'right'], ['front', 'right'],
+  ['back', 'down'], ['left', 'down'], ['front', 'down'], ['right', 'down'],
+  ['back', 'up'], ['left', 'up'], ['front', 'up'], ['right', 'up'],
+]
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+function orientSources(label, pins) {
+  const L = DIR[label], P = DIR[pins]
+  // Where the sensor's X, Y, Z axes point in aircraft axes (pins along −X, label along −Z).
+  const axes = [P.map((v) => -v), cross(L, P), L.map((v) => -v)]
+  return [0, 1, 2].map((a) => {
+    const s = axes.findIndex((v) => v[a] !== 0)
+    return s * 2 + (axes[s][a] < 0 ? 1 : 0)
+  })
+}
+export const ORIENTATIONS = ORIENT_NAMES.map(([label, pins], i) => {
+  const [x, y, z] = orientSources(label, pins)
+  const sideways = [label, pins].some((d) => d === 'left' || d === 'right')
+  return { pos: i + 1, label: `Pos ${i + 1}: label ${label}, pins ${pins}`, x, y, z, unconfirmed: sideways }
+})
+export function findOrientation(v) {
+  return v ? ORIENTATIONS.find((o) => o.x === v.xSource && o.y === v.ySource && o.z === v.zSource) ?? null : null
+}
+export function isOrientation(path) {
+  return !!path && !path.includes(':') && /^(receiverSettings\.)?orientation$/.test(path)
 }
 
 // In this format, channel/source selectors use 255 for "not assigned".

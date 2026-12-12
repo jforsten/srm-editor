@@ -53,6 +53,8 @@ saves byte-for-byte identical (`npm run verify` checks this).
 | `src/lib/labels.js` | Page titles, row/column labels, named values for receiver fields |
 | `src/components/FieldEditor.vue` | Generic editor that renders any schema field |
 | `src/components/FeatureTable.vue` | Per-flight-mode feature flags as a table |
+| `src/components/OrientationPicker.vue` | Receiver mounting as one of the 24 positions |
+| `src/components/OrientationIcon.vue` | SVG picture of one mounting position |
 
 The version 0x04 schema text in the exe leaves out one C alignment byte, in
 `cpSettings` before the 16-bit `outputScaler`. Spektrum's own `sectionData`
@@ -131,11 +133,32 @@ receiver presets. Only facts are used from DSMTools, not its code or text.
   Spektrum's Apprentice preset decodes to beginner = self-level + panic,
   intermediate = envelope + panic and experienced = AS3X + panic, as
   expected.
+- **Receiver orientation:** `xSource`/`ySource`/`zSource` pick the sensor
+  axis read as the aircraft's X (forward), Y (right) and Z (down):
+  0 +X, 1 −X, 2 +Y, 3 −Y, 4 +Z, 5 −Z. A drop-down sets all three to one of
+  the receiver's 24 positions (Pos 1 = label up, pins back = 0/2/4).
+  - Checked on a real AR637T+ mounted label up, pins forward: its setup
+    stored 1/3/4 (Pos 5).
+  - All 76 orientations in the test files are one of the 24 positions.
+  - A left/right mirror would fit the same files, so positions with left or
+    right in them are marked "?".
+  - Each position has a picture: an airplane seen from behind and above,
+    with the receiver box, its label and its servo leads. The box is placed
+    from the stored codes, not from the position's name, so each picture
+    shows what the stored numbers mean. A grid of all 24 can be clicked to
+    choose one.
+    The pictures are drawn by the editor; none are taken from DSMTools.
+    DSMTools uses one image per receiver menu value (203–226 →
+    `rx_pos_1`…`rx_pos_24`).
+- **Servo frame rate:** 1 = 22 ms, 2 = 11 ms. Checked on the same AR637T+:
+  ports 1–4 set to 11 ms stored 2, and ports 5–6 at 22 ms stored 1. The
+  receiver menu also offers 5.5 ms, but no test file uses it, so its code is
+  unknown.
 
 Inferred and marked with "?" in the table: which of 0x10/0x20 is high or
-low, and the hand-launch bit. Every value in the 132 receiver files is in
-these lists. A value outside a list is still shown ("n (unknown)") and is
-kept on save.
+low, and the hand-launch bit. Every value in the 133 receiver files (the
+132 presets plus one real AR637T+ setup) is in these lists. A value outside
+a list is still shown ("n (unknown)") and is kept on save.
 
 ### Saving
 
