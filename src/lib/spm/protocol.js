@@ -20,7 +20,7 @@
 //   0x01 -> 0x89  identify: 11 bytes (product / firmware info)
 //   0x0B -> 0x8B  32-byte arg (zeros): returns 2 bytes + 30-char model GUID ("SS4kT2...")
 //   0x1C -> 0x9C  [0x00, start]: section table: [count] count x [0x4D, index, size u16] [1 byte]
-//   0x30 -> 0xB0  [0x00, index...]: CRC-32 per section (u32 LE each)
+//   0x30 -> 0xB0  [0x00, index...]: CRC per section (u32 LE each), see sectionCrc()
 //   0x18 -> 0x98  write chunk: [id u16][offset u16][data <= 56 bytes]; id = (section+1)*2
 //   0x19 -> 0x99  read chunk: [id][0][offset u16][length u16] -> [offset u16][data]
 //   0x07 -> 0x87  save to flash (~100 ms)
@@ -73,6 +73,21 @@ export function parseFrame(f) {
   const payload = f.slice(2, 2 + len)
   const ok = (f[2 + len] | (f[3 + len] << 8)) === checksum(f, 0, 2 + len)
   return { cmd, len, payload, ok }
+}
+
+// Section CRC as the receiver reports it (0x30) and as SpmProgrammer.exe
+// computes it (0x438230): CRC-32, polynomial 0x04C11DB7, initial value
+// 0x01700170, no reflection, no final xor, fed one little-endian 32-bit word
+// at a time from its most significant byte (STM32 hardware-CRC style).
+// Section sizes are multiples of 4; a shorter tail is zero padded.
+export function sectionCrc(bytes) {
+  let c = 0x01700170
+  for (let i = 0; i < bytes.length; i += 4) {
+    const w = ((bytes[i] ?? 0) | ((bytes[i + 1] ?? 0) << 8) | ((bytes[i + 2] ?? 0) << 16) | ((bytes[i + 3] ?? 0) << 24)) >>> 0
+    c = (c ^ w) >>> 0
+    for (let k = 0; k < 32; k++) c = c & 0x80000000 ? ((c << 1) ^ 0x04c11db7) >>> 0 : (c << 1) >>> 0
+  }
+  return c >>> 0
 }
 
 const u16 = (v) => [v & 0xff, (v >> 8) & 0xff]

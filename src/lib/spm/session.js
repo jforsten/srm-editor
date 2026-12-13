@@ -1,7 +1,7 @@
 // High-level receiver operations for the web app: read a receiver into .srm
 // text, and work out / perform a write of an open model.
 import { buildSrm, versionForSections } from '../srm.js'
-import { hex } from './protocol.js'
+import { hex, sectionCrc } from './protocol.js'
 
 // identify (0x01) reply, 11 bytes. Byte 4 is the deviceProductCode (0x83 on
 // an AR637T+, which matches the .srm files). The other bytes are not decoded yet.
@@ -89,4 +89,8 @@ export async function writePlan(rx, plan, onProgress) {
     if (back.some((b, i) => b !== c.bytes[i])) bad.push(c.index)
   }
   if (bad.length) throw new Error(`Verify failed for section(s) ${bad.join(', ')}: the receiver does not hold what was written`)
+  // and the receiver's own CRCs must agree with what was written
+  const crcs = await rx.crcs(plan.changes.map((c) => c.index))
+  const badCrc = plan.changes.filter((c, i) => crcs[i] !== sectionCrc(c.bytes)).map((c) => c.index)
+  if (badCrc.length) throw new Error(`The receiver reports a different CRC for section(s) ${badCrc.join(', ')} after writing`)
 }

@@ -56,7 +56,7 @@ The longest payload is 60 bytes.
 | `0x01` identify | none | `0x89` | 11 bytes, e.g. `56 56 6a 87 83 03 04 05 03 08 00`. Byte 4 is the deviceProductCode (0x83 = AR637T). The rest is *unknown* (firmware version?). |
 | `0x0B` serial | 32 zero bytes | `0x8B` | 2 bytes (`00 00`) + 30-character receiver ID, e.g. `SS4kT2mQ8vXbR1nLp7cWzE3yHf+/Ad`. This is the `serialNumber` of an `.srm` file. |
 | `0x1C` section table | `[0x00, start]` | `0x9C` | `[count]`, then count × `[0x4D, index, size u16]`, then 1 byte (*unknown*, changes between calls). Repeat with `start += count` until count is 0. |
-| `0x30` section CRCs | `[0x00, index, index, …]` | `0xB0` | one u32 per index. The algorithm is *unknown*: it is not one of the common CRC-32 variants over the section bytes. |
+| `0x30` section CRCs | `[0x00, index, index, …]` | `0xB0` | one u32 per index, see below |
 | `0x19` read | `[id, 0x00, offset u16, length u16]` | `0x99` | `[offset u16]` + data |
 | `0x18` write | `[id, 0x00, offset u16, data…]` (≤ 56 data bytes) | `0x98` | none |
 | `0x07` save | none | `0x87` | none; takes about 100 ms. Writes the written sections to flash. |
@@ -71,9 +71,22 @@ An AR637T+ reports 13 sections with sizes 32, 1000, 16, 2468, 212, 340, 352,
 parameter-version-0x05 `.srm` (servoFailSafeMode … portMapping). Reading
 the whole receiver takes about 2.3 s.
 
+### Section CRC
+
+The CRC the receiver reports for a section (and that SpmProgrammer.exe
+computes at 0x438230 to decide what to write) is CRC-32 with polynomial
+0x04C11DB7 and initial value **0x01700170**, with no reflection and no final
+xor. The section is fed as little-endian 32-bit words, each word from its
+most significant byte, as an STM32 hardware CRC unit does. All section
+sizes are multiples of 4. Checked on all 13 sections of a real AR637T+
+(`sectionCrc()` in `src/lib/spm/protocol.js`).
+
+### Writing
+
 When writing, Spektrum Programmer sends each section in 56-byte chunks from
 the end of the section towards its start. It then sends save. This project
-does the same, then reads the sections back to verify.
+does the same. It then reads the sections back and checks the receiver's
+CRCs against the written bytes.
 
 Other command bytes the app can send, never seen in a read/write session and
 *unknown*: `0x03 0x0C 0x0E 0x10 0x11 0x12 0x1E 0x21 0x42`. `0x21` is sent once

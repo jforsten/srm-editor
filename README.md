@@ -213,7 +213,8 @@ The cable powers the receiver, so no flight battery may be connected.
   the model picture.
 - **Write editor to receiver…**: reads the receiver, lists the sections
   that differ from the editor, and after confirmation writes only those.
-  It then saves them to flash and reads them back to verify. The file
+  It then saves them to flash, reads them back and checks the receiver's
+  CRCs to verify. The file
   must have the receiver's product code and section sizes.
 - **Disconnect** powers the receiver off and releases the cable.
 
@@ -229,9 +230,9 @@ How the browser reaches the cable:
 The protocol (frames, power control, commands) is described in
 `docs/usb-protocol.md`. It was worked out by logging Spektrum Programmer's
 own driver calls with `tools/d2xxlog`. Read, write, save and power control
-are verified on a real AR637T+. The section CRCs the receiver reports are
-not used, because their algorithm is unknown; the editor compares bytes
-instead.
+are verified on a real AR637T+. After a write the editor checks both the
+read-back bytes and the receiver's own section CRCs (CRC-32 with initial
+value 0x01700170 over 32-bit words, found in SpmProgrammer.exe).
 
 ### Saving
 

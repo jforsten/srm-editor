@@ -8,7 +8,7 @@
 // Spektrum Programmer must be closed (only one program can open the cable).
 import { writeFileSync } from 'node:fs'
 import { HelperTransport } from '../src/lib/spm/transports.js'
-import { SpmReceiver, hex } from '../src/lib/spm/protocol.js'
+import { SpmReceiver, hex, sectionCrc } from '../src/lib/spm/protocol.js'
 
 const [cmd, ...args] = process.argv.slice(2)
 const verbose = process.env.SPM_VERBOSE === '1'
@@ -36,10 +36,11 @@ async function main() {
     } else if (cmd === 'read') {
       const secs = await rx.sections()
       const out = {}
-      for (const s of secs) {
+      const crcs = await rx.crcs(secs.map((s) => s.index))
+      for (const [i, s] of secs.entries()) {
         const data = await rx.readSection(s.index, s.size)
         out[s.index] = Buffer.from(data).toString('hex')
-        console.log(`section ${s.index}: ${data.length} bytes`)
+        console.log(`section ${s.index}: ${data.length} bytes, CRC ${sectionCrc(data) === crcs[i] ? 'matches receiver' : 'MISMATCH'}`)
       }
       writeFileSync(args[0], JSON.stringify({ guid: (await rx.guid()).guid, rawSectionData: out }, null, 2))
     } else if (cmd === 'writetest') {
