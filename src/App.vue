@@ -1,6 +1,7 @@
 <script setup>
-import { computed, markRaw, onBeforeUnmount, onMounted, provide, reactive, ref, shallowRef, toRaw } from 'vue'
+import { computed, markRaw, onBeforeUnmount, onMounted, provide, reactive, ref, shallowRef, toRaw, watch } from 'vue'
 import FieldEditor from './components/FieldEditor.vue'
+import GyroAdvisor from './components/GyroAdvisor.vue'
 import HexView from './components/HexView.vue'
 import ModelMeta from './components/ModelMeta.vue'
 import ReceiverPanel from './components/ReceiverPanel.vue'
@@ -8,6 +9,7 @@ import logoUrl from './assets/logo.svg'
 import { decodeSrmBytes, encodeSrmText, loadSrm, RESERVED, saveSrm, sectionBytes } from './lib/srm.js'
 import { BLOB_INFO, GROUP_ORDER, SECTION_INFO, sectionTitle } from './lib/labels.js'
 import { HELPER_DOWNLOAD, HELPER_RELEASES, WebUsbTransport, detectPlatform } from './lib/spm/transports.js'
+import { DEFAULT_PROFILE, checkSetup, readSetup } from './lib/advisor.js'
 
 // For the start page's "read from a receiver" steps.
 const platform = detectPlatform()
@@ -38,6 +40,44 @@ function toggleReceiver() {
 
 const META_KEYS = ['name', 'notes', 'image', 'serialNumber']
 
+// ------------------------------------------------------------ gyro advisor
+
+// The user's answers about the plane, kept in this browser per model name.
+const advisorProfile = ref({ ...DEFAULT_PROFILE })
+let profileKey = ''
+function loadProfile(m) {
+  profileKey = `srm-editor.advisor.${m.doc.name || m.fileName}`
+  let saved = null
+  try {
+    saved = JSON.parse(localStorage.getItem(profileKey) || 'null')
+  } catch {
+    saved = null
+  }
+  advisorProfile.value = { ...DEFAULT_PROFILE, ...saved }
+}
+watch(advisorProfile, (p) => {
+  if (!profileKey) return
+  try {
+    if (p.type) localStorage.setItem(profileKey, JSON.stringify(p))
+  } catch {
+    // storage full or blocked: answers just aren't remembered
+  }
+}, { deep: true })
+
+const advisorSetup = computed(() => (model.value ? readSetup(srmBlocks.value) : null))
+
+// Checks shown on the gain pages themselves, once a plane type is chosen.
+const NOTE_PAGES = { as3xSettings: ['rate'], as6xSettings: ['att', 'env'] }
+const pageNotes = computed(() => {
+  const areas = NOTE_PAGES[current.value?.section?.block?.name]
+  if (!areas || !advisorSetup.value || !advisorProfile.value.type) return []
+  return checkSetup(advisorSetup.value, advisorProfile.value).filter((n) => areas.includes(n.area))
+})
+function gotoBlock(name) {
+  const p = pages.value.find((x) => x.section?.block?.name === name)
+  if (p) page.value = p.id
+}
+
 function open(text, fileName, encoding = 'utf-8') {
   loadError.value = ''
   saveNote.value = ''
@@ -62,6 +102,7 @@ function open(text, fileName, encoding = 'utf-8') {
         origValue: s.value ? markRaw(structuredClone(s.value)) : null,
       })),
     })
+    loadProfile(model.value)
     page.value = 'meta'
   } catch (e) {
     loadError.value = `${fileName}: ${e.message}`
@@ -355,6 +396,10 @@ const fmt = (v) => (typeof v === 'string' ? JSON.stringify(v.length > 40 ? v.sli
           AR631, AR8360T and similar) and AR636-family files (product 0xD9/0xDB). Other .srm files open with
           metadata and raw hex editing.
         </p>
+        <p class="muted">
+          For AR637T-family files, the <strong>Gyro advisor</strong> (under Stability) suggests starting gains from
+          Spektrum's factory presets for similar planes and checks the current settings.
+        </p>
       </div>
 
       <section class="start-card">
@@ -408,6 +453,12 @@ const fmt = (v) => (typeof v === 'string' ? JSON.stringify(v.length > 40 ? v.sli
         <template v-for="[group, list] in nav" :key="group">
           <div class="nav-group">{{ group }}</div>
           <button
+            v-if="group === 'Stability' && advisorSetup"
+            class="nav-item advisor-link" :class="{ active: page === 'advisor' }" @click="page = 'advisor'"
+          >
+            Gyro advisor
+          </button>
+          <button
             v-for="p in list" :key="p.id"
             class="nav-item"
             :class="{ active: page === p.id, changed: p.changed }"
@@ -432,6 +483,10 @@ const fmt = (v) => (typeof v === 'string' ? JSON.stringify(v.length > 40 ? v.sli
         <template v-if="page === 'meta'">
           <h2>Model info</h2>
           <ModelMeta :doc="model.doc" :orig-doc="model.origDoc" />
+        </template>
+
+        <template v-else-if="page === 'advisor'">
+          <GyroAdvisor :blocks="srmBlocks" :profile="advisorProfile" @goto="gotoBlock" />
         </template>
 
         <template v-else-if="page === 'changes'">
@@ -465,6 +520,11 @@ const fmt = (v) => (typeof v === 'string' ? JSON.stringify(v.length > 40 ? v.sli
               <p v-if="current.note" class="muted">{{ current.note }}</p>
             </div>
             <button :disabled="!current.changed" @click="resetPage(current)">Revert page</button>
+          </div>
+
+          <div v-if="pageNotes.length" class="page-notes">
+            <p v-for="(n, i) in pageNotes" :key="i" class="rp-note" :class="{ warn: n.level === 'warn' }">{{ n.text }}</p>
+            <button class="link" @click="page = 'advisor'">Open the Gyro advisor</button>
           </div>
 
           <FieldEditor

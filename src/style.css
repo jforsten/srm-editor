@@ -373,3 +373,25 @@ table.grid .num select { width: 7.6rem; }
 .rp-log { margin-top: 1rem; font-size: 0.8rem; }
 .rp-log pre { max-height: 16rem; overflow: auto; font-family: var(--mono); font-size: 0.75rem; background: var(--bg); padding: 0.5rem; border-radius: 4px; white-space: pre-wrap; }
 .actions button.active { border-color: var(--accent); background: var(--accent-soft); }
+
+/* Gyro advisor */
+.advisor { max-width: 860px; }
+.advisor h3 { margin: 0 0 0.5rem; font-size: 1.02rem; font-weight: 600; }
+.advisor .small { font-size: 0.85rem; }
+.adv-card { border: 1px solid var(--border); border-radius: 10px; background: var(--panel); padding: 0.9rem 1.1rem; margin: 0.9rem 0; }
+.adv-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0.6rem 1rem; align-items: end; }
+.adv-form label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.85rem; color: var(--muted); }
+.adv-form label.adv-check { flex-direction: row; align-items: center; gap: 0.4rem; color: var(--text); font-size: inherit; padding-bottom: 0.4rem; }
+.adv-form select, .adv-form input[type='number'] { color: var(--text); font-size: 0.95rem; }
+.adv-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.adv-table { width: 100%; border-collapse: collapse; margin: 0.6rem 0; font-size: 0.92rem; }
+.adv-table th, .adv-table td { text-align: left; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--border); }
+.adv-table th { font-weight: 600; color: var(--muted); font-size: 0.82rem; }
+.adv-table tr.same td { color: var(--muted); }
+.adv-table tr.other td:first-child { font-style: italic; }
+.adv-reasons, .adv-steps { margin: 0.3rem 0 0.4rem; padding-left: 1.3rem; }
+.adv-steps li { margin-bottom: 0.45rem; }
+.nav-item.advisor-link { color: var(--accent); }
+.page-notes { margin: -0.4rem 0 1rem; }
+.page-notes .rp-note { margin: 0.35rem 0; }
+.adv-table td:nth-child(2), .adv-table td:nth-child(3) { white-space: nowrap; }

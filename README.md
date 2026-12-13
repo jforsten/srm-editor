@@ -246,6 +246,55 @@ are verified on a real AR637T+. After a write the editor checks both the
 read-back bytes and the receiver's own section CRCs (CRC-32 with initial
 value 0x01700170 over 32-bit words, found in SpmProgrammer.exe).
 
+### Gyro advisor (receiver files, 0x04 / 0x05)
+
+The **Gyro advisor** page (under Stability) suggests starting values for the
+AS3X rate gains and the SAFE gains and limits, and checks the current ones.
+You describe the plane: type, wingspan, speed, throws, servos, and whether
+it's a beginner setup. The advisor then:
+
+- **shows the five most similar factory presets** (same type first, then the
+  nearest wingspan);
+- **suggests the middle of their values**, adjusted for 3D throws (about 40%
+  lower), speed (fast 15% lower, slow 10% higher) and analog servos (20%
+  lower). Beginner setups get SAFE limits like the trainer presets;
+- **lists the changes per flight mode.** Modes with AS3X get the rate gains;
+  modes with SAFE also get the SAFE gains and limits. **Apply** and **Apply
+  all** make them ordinary edits: highlighted, listed under Changes and
+  revertable;
+- **checks the current settings**, for example:
+  - AS3X or SAFE switched on with a zero gain;
+  - roll gain above pitch and yaw;
+  - gains outside every preset of that type (types with fewer than four
+    presets are checked against all presets);
+  - uneven or very steep SAFE limits;
+  - no gain knob assigned.
+
+  Once a type is chosen, the checks also appear on the AS3X and SAFE pages.
+
+The answers are kept in the browser per model name, not in the file. The
+page ends with the usual tuning steps: raise the gain on a knob until the
+plane oscillates, then back off.
+
+The data is `src/lib/gyroPresets.json`: 78 setups from Spektrum's AS3X+ and
+Smart receiver presets, each kept once even when it appears in several
+folders. Rebuild it with `node scripts/preset-stats.mjs <preset folders>`.
+Plane type and wingspan come from the file names.
+
+What the presets show:
+
+- Roll has the lowest rate gain in 87% of them; pitch is about 1.6 × roll,
+  and yaw about 1.1 × pitch.
+- 3D planes get about half the usual gains; trainers get the most.
+- Bigger planes get more yaw gain. Wingspan says little about roll or pitch.
+- Plane type explains only about 20% of the spread in rate gains, and 35–40%
+  for SAFE gains. Each preset was tuned by hand for its plane's servos,
+  throws and firmware, so suggestions are a starting point to tune from.
+- Some newer presets use half the internal rate-gain scale (prescaler 225 instead
+  of 450), but the same plane keeps similar numbers in both. So values are
+  compared directly. For files with a larger scale (900), suggestions are
+  scaled down to match.
+
 ### Saving
 
 Each file keeps its own layout on save: Qt-indented with sorted keys, or
