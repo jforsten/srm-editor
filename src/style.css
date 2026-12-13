@@ -342,6 +342,9 @@ table.grid .num select { width: 7.6rem; }
 .rp-check { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0.8rem 0; }
 .receiver-panel .small { font-size: 0.85rem; }
 .rp-status { font-weight: 600; overflow-wrap: anywhere; }
+.rp-note { margin: 0.6rem 0; padding: 0.45rem 0.7rem; border-radius: 6px; border-left: 3px solid var(--border); background: var(--info-bg); overflow-wrap: anywhere; }
+.rp-note.ok { border-left-color: #2f9e44; }
+.rp-note.warn { background: var(--warn-bg); border-left-color: var(--changed-border); }
 .rp-progress { display: flex; align-items: center; gap: 0.6rem; margin: 0.5rem 0; font-size: 0.85rem; }
 .rp-bar { flex: 1; height: 0.5rem; background: var(--border); border-radius: 4px; overflow: hidden; }
 .rp-bar > div { height: 100%; background: var(--accent); transition: width 0.15s; }

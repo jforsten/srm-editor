@@ -47,7 +47,9 @@ The logo is defined once, in `logo/logo.go`. After changing it, run
 `go build` links in. CI checks both are up to date.
 
 `GET http://127.0.0.1:37637/` returns the version, the cable state, whether
-Start with Windows is on, and the FTDI device list as JSON.
+Start with Windows is on, and the FTDI device list as JSON. The editor polls
+it every few seconds while its Receiver panel waits to connect, to show
+whether the helper is running and the cable is plugged in.
 
 The helper is deliberately simple. It exposes raw FTDI operations as JSON
 messages over a WebSocket: `list`, `open`, `setBaud`, `setLine`,
@@ -61,7 +63,8 @@ helper.
 Safety:
 
 - It listens on 127.0.0.1 only.
-- It accepts browser connections only from `localhost` pages and from
+- It accepts browser connections only from `localhost` pages, from the
+  published editor `https://srm-editor.netlify.app` (since 0.4.1), and from
   origins given with `-allow-origin`. Clients without an `Origin` header
   (local programs) are accepted.
 - If the web page goes away without closing the cable, the helper applies

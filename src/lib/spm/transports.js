@@ -21,6 +21,8 @@
 export const SPEKTRUM_VID = 0x0403
 export const SPEKTRUM_PID = 0x7c48
 export const HELPER_URL = 'ws://127.0.0.1:37637/ws'
+export const HELPER_HTTP = 'http://127.0.0.1:37637/'
+export const HELPER_RELEASES = 'https://github.com/jforsten/srm-editor/releases'
 
 const b64encode = (u8) => {
   let s = ''
@@ -224,14 +226,46 @@ export class WebUsbTransport {
   }
 }
 
-// Pick the right transport for this browser / OS.
-export async function autoTransport() {
-  const isWindows = typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent)
-  if (isWindows) {
-    const h = new HelperTransport()
-    await h.connect()
-    return h
+// ------------------------------------------------- choosing a transport
+
+// The system the browser runs on, as far as a page can tell:
+// windows | mac | linux | chromeos | android | ios | other.
+export function detectPlatform(nav = globalThis.navigator) {
+  if (!nav) return 'other'
+  const hint = (nav.userAgentData?.platform || '').toLowerCase()
+  const ua = nav.userAgent || ''
+  if (hint === 'windows' || /Windows/i.test(ua)) return 'windows'
+  if (hint === 'android' || /Android/i.test(ua)) return 'android'
+  // iPadOS asks for the desktop site and says "Macintosh"; only touch gives it away.
+  if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && nav.maxTouchPoints > 1)) return 'ios'
+  if (hint === 'macos' || /Macintosh|Mac OS X/i.test(ua)) return 'mac'
+  if (hint === 'chrome os' || hint === 'chromeos' || /CrOS/i.test(ua)) return 'chromeos'
+  if (hint === 'linux' || /Linux/i.test(ua)) return 'linux'
+  return 'other'
+}
+
+// Connection types this browser can use, best first. spm-helper exists only
+// for Windows. WebUSB on Windows needs the cable's driver swapped for WinUSB
+// (which hides it from Spektrum Programmer), so there it is only the fallback.
+export function connectionChoices(platform = detectPlatform(), webUsb = WebUsbTransport.supported()) {
+  if (platform === 'windows') return webUsb ? ['helper', 'webusb'] : ['helper']
+  return webUsb ? ['webusb'] : []
+}
+
+// Ask spm-helper for its status (GET /) without opening the cable.
+//   { state: 'running', info }  info = { version, cable, autostart, devices: [{ serial, description, opened }] }
+//   { state: 'refused' }        it answers, but not to this page's origin (see -allow-origin)
+//   { state: 'absent' }         nothing listening
+export async function probeHelper(url = HELPER_HTTP, timeoutMs = 1500) {
+  const get = (opts = {}) => fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(timeoutMs), ...opts })
+  try {
+    const r = await get()
+    if (r.ok) return { state: 'running', info: await r.json() }
+  } catch { /* not running, or no CORS answer for this origin */ }
+  try {
+    await get({ mode: 'no-cors' }) // resolves on any answer, rejects when nothing listens
+    return { state: 'refused' }
+  } catch {
+    return { state: 'absent' }
   }
-  if (WebUsbTransport.supported()) return new WebUsbTransport()
-  throw new Error('This browser has no WebUSB. Use Chrome or Edge.')
 }

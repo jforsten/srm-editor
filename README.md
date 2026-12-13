@@ -4,6 +4,8 @@ A browser editor for Spektrum receiver model files (`.srm`), the files Spektrum
 Programmer saves and loads with **Save/Load model** for receivers like the
 AR637T+. Everything runs locally in the browser: files are never uploaded.
 
+**Online:** <https://srm-editor.netlify.app>, built automatically from `main`.
+
 ```
 npm install
 npm run dev                                # http://localhost:5173
@@ -219,7 +221,9 @@ The cable powers the receiver, so no flight battery may be connected.
   must have the receiver's product code and section sizes.
 - **Disconnect** powers the receiver off and releases the cable.
 
-How the browser reaches the cable:
+How the browser reaches the cable (the Receiver panel picks the right way
+for the system it runs on and says so; on Windows it also shows whether
+spm-helper is running before you connect):
 
 - **Windows**: download `spm-helper.exe` from the repository's Releases
   (tags `helper-v…`) and double-click it; no installer. It runs as a tray
@@ -230,6 +234,10 @@ How the browser reaches the cable:
 - **Linux, macOS, Android**: WebUSB in Chrome or Edge, no helper. On Linux
   the user needs access to the USB device (a udev rule for 0403:7C48).
   The WebUSB path is written but **not yet tested on real hardware**.
+  Windows can use WebUSB too, but only after replacing the cable's driver
+  with WinUSB, which hides it from Spektrum Programmer and spm-helper.
+- **iPhone, iPad, Safari, Firefox**: no WebUSB, so no cable access; the
+  panel says so.
 
 The protocol (frames, power control, commands) is described in
 `docs/usb-protocol.md`. It was worked out by logging Spektrum Programmer's

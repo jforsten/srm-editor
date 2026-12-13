@@ -33,6 +33,10 @@ import (
 // version is set by release builds: -ldflags "-X main.version=1.2.3".
 var version = "dev"
 
+// builtinOrigins are accepted without -allow-origin: where the editor's main
+// branch is published.
+var builtinOrigins = []string{"https://srm-editor.netlify.app"}
+
 var (
 	addr          = flag.String("addr", "127.0.0.1:37637", "listen address (keep it on 127.0.0.1)")
 	allowOrigins  = flag.String("allow-origin", "", "extra allowed web origins, comma separated (e.g. https://example.github.io)")
@@ -54,7 +58,7 @@ func originAllowed(origin string) bool {
 	if h == "localhost" || h == "127.0.0.1" || h == "::1" {
 		return true
 	}
-	for _, o := range strings.Split(*allowOrigins, ",") {
+	for _, o := range append(strings.Split(*allowOrigins, ","), builtinOrigins...) {
 		if o = strings.TrimSpace(strings.TrimRight(o, "/")); o != "" && strings.EqualFold(o, origin) {
 			return true
 		}
