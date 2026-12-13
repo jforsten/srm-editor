@@ -1,0 +1,91 @@
+# Builds helper/spm-helper.exe (Windows, x64).
+#  - Every push or pull request that touches helper/: build and keep the exe
+#    as a workflow artifact.
+#  - A tag helper-vX.Y.Z: also publish a GitHub release with the exe and its
+#    SHA-256 checksum.
+# The helper is pure Go (no cgo), so it is cross-compiled on a Linux runner.
+name: spm-helper
+
+on:
+  push:
+    branches: [main]
+    tags: ['helper-v*']
+    paths: ['helper/**', '.github/workflows/helper.yml']
+  pull_request:
+    paths: ['helper/**', '.github/workflows/helper.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GOOS: windows
+      GOARCH: amd64
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: helper/go.mod
+          cache: false
+
+      - name: Version
+        id: ver
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/helper-v* ]]; then
+            v="${GITHUB_REF#refs/tags/helper-v}"
+          else
+            v="dev-${GITHUB_SHA::7}"
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Vet
+        working-directory: helper
+        run: go vet ./...
+
+      - name: Build
+        working-directory: helper
+        run: |
+          go build -trimpath -ldflags "-s -w -X main.version=${{ steps.ver.outputs.version }}" -o ../dist/spm-helper.exe .
+          cd ../dist
+          sha256sum spm-helper.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: spm-helper-${{ steps.ver.outputs.version }}
+          path: dist/
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/helper-v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cat > notes.md <<'EOF'
+          Windows helper that lets the SRM Editor web page use the Spektrum USB programmer cable.
+
+          1. Install Spektrum Programmer once (it provides the FTDI driver the helper uses).
+          2. Download `spm-helper.exe` and run it. It listens on `ws://127.0.0.1:37637/ws`.
+          3. Close Spektrum Programmer (only one program can use the cable at a time), open the editor and click **Receiver…**.
+
+          The exe is not code-signed, so Windows SmartScreen may warn on first start ("More info" → "Run anyway").
+          Check the download against `SHA256SUMS.txt` (`certutil -hashfile spm-helper.exe SHA256`).
+          EOF
+          gh release create "$TAG" dist/spm-helper.exe dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --title "spm-helper ${TAG#helper-v}" --notes-file notes.md

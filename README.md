@@ -220,9 +220,11 @@ The cable powers the receiver, so no flight battery may be connected.
 
 How the browser reaches the cable:
 
-- **Windows**: start `helper/spm-helper.exe` (see `helper/README.md`). It
-  uses the FTDI driver that Spektrum Programmer installed, so both
-  programs keep working; close one before using the other.
+- **Windows**: download `spm-helper.exe` from the repository's Releases
+  (tags `helper-v…`) and run it, or build it yourself (see
+  `helper/README.md`). It uses the FTDI driver that Spektrum Programmer
+  installed, so both programs keep working; close one before using the
+  other.
 - **Linux, macOS, Android**: WebUSB in Chrome or Edge, no helper. On Linux
   the user needs access to the USB device (a udev rule for 0403:7C48).
   The WebUSB path is written but **not yet tested on real hardware**.

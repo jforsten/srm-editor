@@ -24,7 +24,8 @@ import (
 	"time"
 )
 
-const version = "0.1.0"
+// version is set by release builds: -ldflags "-X main.version=1.2.3".
+var version = "dev"
 
 var (
 	addr          = flag.String("addr", "127.0.0.1:37637", "listen address (keep it on 127.0.0.1)")

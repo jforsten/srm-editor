@@ -6,6 +6,10 @@ which the Spektrum Programmer installer already put on the system. So
 nothing else needs installing, and Spektrum Programmer keeps working.
 Only one of the two programs can use the cable at a time.
 
+Ready-built `spm-helper.exe` files are on the repository's Releases page
+(tags `helper-v…`). They are not code-signed, so SmartScreen may warn on
+first start. To build it yourself:
+
 ```
 go build -o spm-helper.exe .       # Go 1.21+, standard library only
 spm-helper.exe                     # listens on ws://127.0.0.1:37637/ws
@@ -31,6 +35,16 @@ Safety:
 - If the web page goes away without closing the cable, the helper applies
   the bit mode the page registered with `onDisconnectBitMode` (receiver
   power off), then closes the cable.
+
+Releases: `.github/workflows/helper.yml` builds the exe on every change to
+`helper/` (kept as a workflow artifact). Pushing a tag publishes a release
+with the exe and its SHA-256 checksum, and the tag sets the version that
+`hello` reports:
+
+```
+git tag helper-v0.2.0
+git push origin helper-v0.2.0
+```
 
 `tools/spmcli.mjs` is a command-line client for the same protocol (Node 22+):
 
