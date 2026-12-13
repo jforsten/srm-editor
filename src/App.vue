@@ -7,6 +7,11 @@ import ReceiverPanel from './components/ReceiverPanel.vue'
 import logoUrl from './assets/logo.svg'
 import { decodeSrmBytes, encodeSrmText, loadSrm, RESERVED, saveSrm, sectionBytes } from './lib/srm.js'
 import { BLOB_INFO, GROUP_ORDER, SECTION_INFO, sectionTitle } from './lib/labels.js'
+import { HELPER_DOWNLOAD, HELPER_RELEASES, WebUsbTransport, detectPlatform } from './lib/spm/transports.js'
+
+// For the start page's "read from a receiver" steps.
+const platform = detectPlatform()
+const webUsb = WebUsbTransport.supported()
 
 const model = shallowRef(null)
 
@@ -351,6 +356,48 @@ const fmt = (v) => (typeof v === 'string' ? JSON.stringify(v.length > 40 ? v.sli
           metadata and raw hex editing.
         </p>
       </div>
+
+      <section class="start-card">
+        <h2>Or read straight from the receiver</h2>
+        <p class="muted">
+          With the Spektrum USB programmer cable (SPMA3065) the editor reads and writes an AR637T-family receiver
+          directly, without Spektrum Programmer. The cable powers the receiver: leave the flight battery
+          disconnected.
+        </p>
+
+        <ol v-if="platform === 'windows'">
+          <li>
+            <a class="button primary" :href="HELPER_DOWNLOAD">Download spm-helper.exe</a>
+            <span class="muted"> (Windows, no installer;
+              <a :href="HELPER_RELEASES" target="_blank" rel="noopener">all versions and checksums</a>)</span>
+          </li>
+          <li>
+            Run it. Windows may warn about an unknown publisher the first time: <em>More info</em> →
+            <em>Run anyway</em>. It sits as a tray icon next to the clock; its menu has
+            <em>Start with Windows</em> and <em>Quit</em>.
+          </li>
+          <li>Close Spektrum Programmer (only one program can use the cable at a time) and plug in the cable and
+            receiver.</li>
+          <li>Click <button class="link" @click="toggleReceiver">Receiver…</button> and <em>Connect</em>.</li>
+        </ol>
+        <template v-else-if="platform === 'ios'">
+          <p class="warn-text">
+            Browsers on iPhone and iPad cannot use USB devices. Use a computer, or Chrome on an Android device.
+          </p>
+        </template>
+        <template v-else>
+          <ol>
+            <li v-if="!webUsb" class="warn-text">This browser cannot reach USB devices: open the editor in Chrome or
+              Edge.</li>
+            <li v-if="platform === 'linux'">Allow your user to access the cable (a udev rule for USB ID
+              <code>0403:7c48</code>).</li>
+            <li>Plug in the cable and receiver.</li>
+            <li>Click <button class="link" @click="toggleReceiver">Receiver…</button>, then <em>Connect</em> and pick the
+              cable. No helper program is needed here.</li>
+          </ol>
+          <p class="muted small">This way (WebUSB) has not been tested with a real receiver yet.</p>
+        </template>
+      </section>
     </main>
 
     <div v-else class="layout">

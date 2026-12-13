@@ -4,7 +4,7 @@
 // keeps working). Linux / macOS / Android Chrome: WebUSB.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import {
-  HELPER_RELEASES, HelperTransport, WebUsbTransport, connectionChoices, detectPlatform, probeHelper,
+  HELPER_DOWNLOAD, HelperTransport, WebUsbTransport, connectionChoices, detectPlatform, probeHelper,
 } from '../lib/spm/transports.js'
 import { SpmReceiver } from '../lib/spm/protocol.js'
 import { planWrite, readReceiver, srmFromRead, writePlan } from '../lib/spm/session.js'
@@ -238,7 +238,7 @@ const title = (c) => (c.name ? sectionTitle(c.name) : `Section ${c.index}`)
           </p>
           <p v-else class="rp-note warn">
             spm-helper is not running. Start <code>spm-helper.exe</code>
-            (<a :href="HELPER_RELEASES" target="_blank" rel="noopener">download</a>, no installer); its icon
+            (<a :href="HELPER_DOWNLOAD">download</a>, no installer); its icon
             appears next to the clock. Tick <strong>Start with Windows</strong> in its menu to have it always ready.
           </p>
           <p class="muted small">

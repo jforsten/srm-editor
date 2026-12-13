@@ -23,6 +23,8 @@ export const SPEKTRUM_PID = 0x7c48
 export const HELPER_URL = 'ws://127.0.0.1:37637/ws'
 export const HELPER_HTTP = 'http://127.0.0.1:37637/'
 export const HELPER_RELEASES = 'https://github.com/jforsten/srm-editor/releases'
+// GitHub redirects this to the exe of the newest release.
+export const HELPER_DOWNLOAD = `${HELPER_RELEASES}/latest/download/spm-helper.exe`
 
 const b64encode = (u8) => {
   let s = ''
