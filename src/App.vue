@@ -4,6 +4,7 @@ import FieldEditor from './components/FieldEditor.vue'
 import HexView from './components/HexView.vue'
 import ModelMeta from './components/ModelMeta.vue'
 import ReceiverPanel from './components/ReceiverPanel.vue'
+import logoUrl from './assets/logo.svg'
 import { decodeSrmBytes, encodeSrmText, loadSrm, RESERVED, saveSrm, sectionBytes } from './lib/srm.js'
 import { BLOB_INFO, GROUP_ORDER, SECTION_INFO, sectionTitle } from './lib/labels.js'
 
@@ -316,8 +317,11 @@ const fmt = (v) => (typeof v === 'string' ? JSON.stringify(v.length > 40 ? v.sli
   >
     <header class="topbar">
       <div class="brand">
-        <strong>SRM Editor</strong>
-        <span class="sub">Spektrum receiver model files</span>
+        <img class="brand-logo" :src="logoUrl" alt="" width="30" height="30" />
+        <div>
+          <strong>SRM Editor</strong>
+          <span class="sub">Spektrum receiver model files</span>
+        </div>
       </div>
       <div v-if="model" class="file-info">
         <span class="file-name">{{ model.fileName }}</span>

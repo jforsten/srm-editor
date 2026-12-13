@@ -6,12 +6,13 @@ package main
 import (
 	"io"
 	"log"
-	"math"
 	"os"
 	"path/filepath"
 	"sync/atomic"
 	"syscall"
 	"unsafe"
+
+	"github.com/jforsten/srm-editor/helper/logo"
 )
 
 var (
@@ -46,6 +47,9 @@ var (
 	pShellExecuteW          = shell32.NewProc("ShellExecuteW")
 	pGetModuleHandleW       = kernel32.NewProc("GetModuleHandleW")
 	pAttachConsole          = kernel32.NewProc("AttachConsole")
+
+	pSetProcessDpiAwarenessContext = user32.NewProc("SetProcessDpiAwarenessContext")
+	pSetProcessDPIAware            = user32.NewProc("SetProcessDPIAware")
 )
 
 const (
@@ -165,6 +169,19 @@ func copyU16(dst []uint16, s string) {
 	copy(dst, src)
 }
 
+// setDPIAware tells Windows the helper draws for the real screen DPI, so
+// the tray icon is drawn at its true size instead of a 16 px icon being
+// scaled up (blurry) on high-DPI screens. Call before creating windows.
+func setDPIAware() {
+	const perMonitorV2 = ^uintptr(3) // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 (-4)
+	if pSetProcessDpiAwarenessContext.Find() == nil {
+		if r, _, _ := pSetProcessDpiAwarenessContext.Call(perMonitorV2); r != 0 {
+			return
+		}
+	}
+	pSetProcessDPIAware.Call() // before Windows 10 1703
+}
+
 // ---- console, log file, message boxes ----
 
 var (
@@ -230,53 +247,13 @@ func fatal(text string) {
 
 // ---- icon ----
 
-// iconPixels draws the tray icon as top-down BGRA: a filled circle (grey
-// idle, green while a page has the cable open) with a white plug,
-// anti-aliased by supersampling.
-func iconPixels(size int, active bool) []byte {
-	bg := [3]float64{0x5f, 0x6b, 0x7a}
-	if active {
-		bg = [3]float64{0x1f, 0x9d, 0x55}
+// makeIcon draws the logo (see the logo package) with the given badge
+// colour as an icon of size × size pixels.
+func makeIcon(size int, bg [3]uint8) uintptr {
+	px := logo.Pixels(size, bg)
+	for o := 0; o < len(px); o += 4 { // RGBA -> BGRA
+		px[o], px[o+2] = px[o+2], px[o]
 	}
-	inRect := func(x, y, x0, y0, x1, y1 float64) bool { return x >= x0 && x < x1 && y >= y0 && y < y1 }
-	glyph := func(x, y float64) bool {
-		return inRect(x, y, 0.35, 0.18, 0.43, 0.38) || inRect(x, y, 0.57, 0.18, 0.65, 0.38) || // prongs
-			inRect(x, y, 0.28, 0.36, 0.72, 0.58) || // body
-			inRect(x, y, 0.45, 0.56, 0.55, 0.82) // cable
-	}
-	const ss = 4
-	px := make([]byte, size*size*4)
-	for j := 0; j < size; j++ {
-		for i := 0; i < size; i++ {
-			var cov, wht float64
-			for sj := 0; sj < ss; sj++ {
-				for si := 0; si < ss; si++ {
-					x := (float64(i) + (float64(si)+0.5)/ss) / float64(size)
-					y := (float64(j) + (float64(sj)+0.5)/ss) / float64(size)
-					if math.Hypot(x-0.5, y-0.5) <= 0.48 {
-						cov++
-						if glyph(x, y) {
-							wht++
-						}
-					}
-				}
-			}
-			o := (j*size + i) * 4
-			if cov == 0 {
-				continue
-			}
-			w := wht / cov
-			for c := 0; c < 3; c++ { // BGRA
-				px[o+2-c] = byte(bg[c]*(1-w) + 255*w)
-			}
-			px[o+3] = byte(255 * cov / (ss * ss))
-		}
-	}
-	return px
-}
-
-func makeIcon(size int, active bool) uintptr {
-	px := iconPixels(size, active)
 	bih := bitmapInfoHeader{BiSize: 40, BiWidth: int32(size), BiHeight: -int32(size), BiPlanes: 1, BiBitCount: 32}
 	var bits unsafe.Pointer
 	color, _, _ := pCreateDIBSection.Call(0, uintptr(unsafe.Pointer(&bih)), 0, uintptr(unsafe.Pointer(&bits)), 0, 0)
@@ -297,8 +274,8 @@ func makeIcon(size int, active bool) uintptr {
 var (
 	trayHwnd       atomic.Uintptr
 	taskbarCreated uintptr
-	iconIdle       uintptr
-	iconActive     uintptr
+	iconIdle       uintptr // slate badge: waiting
+	iconActive     uintptr // orange badge (the app logo): a page has the cable open
 	trayActive     bool
 	trayTip        string
 )
@@ -337,7 +314,7 @@ func notify(h uintptr, op uintptr, flags uint32, info, infoTitle string) {
 		copyU16(nid.SzInfo[:], info)
 		copyU16(nid.SzInfoTitle[:], infoTitle)
 		nid.DwInfoFlags = niifUser | niifNoSound
-		nid.HBalloonIcon = iconIdle
+		nid.HBalloonIcon = iconActive
 	}
 	pShellNotifyIconW.Call(op, uintptr(unsafe.Pointer(&nid)))
 }
@@ -413,10 +390,11 @@ func runTray() {
 	if size < 16 {
 		size = 16
 	}
-	iconIdle, iconActive = makeIcon(int(size), false), makeIcon(int(size), true)
+	iconIdle, iconActive = makeIcon(int(size), logo.Slate), makeIcon(int(size), logo.Orange)
+	log.Printf("tray icon %d px", size)
 	taskbarCreated, _, _ = pRegisterWindowMessageW.Call(uintptr(unsafe.Pointer(u16("TaskbarCreated"))))
 	cls := u16("spm-helper-tray")
-	wc := wndClassEx{LpfnWndProc: syscall.NewCallback(wndProc), HInstance: inst, LpszClassName: cls, HIcon: iconIdle, HIconSm: iconIdle}
+	wc := wndClassEx{LpfnWndProc: syscall.NewCallback(wndProc), HInstance: inst, LpszClassName: cls, HIcon: iconActive, HIconSm: iconActive}
 	wc.CbSize = uint32(unsafe.Sizeof(wc))
 	if r, _, err := pRegisterClassExW.Call(uintptr(unsafe.Pointer(&wc))); r == 0 {
 		fatal("cannot create the tray icon: " + err.Error())

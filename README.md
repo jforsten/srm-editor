@@ -63,6 +63,7 @@ saves byte-for-byte identical (`npm run verify` checks this).
 | `src/lib/spm/transports.js` | Cable transports: spm-helper (Windows) and WebUSB (other systems) |
 | `src/lib/spm/session.js` | Read a receiver into `.srm` text; plan and verify a write |
 | `helper/` | `spm-helper.exe`: Windows bridge to FTDI's D2XX driver (Go, standard library only) |
+| `helper/logo/` | The logo (plane with radio waves), drawn for the tray and exe icons; `go run ./cmd/mkassets` writes `src/assets/logo.svg` from it |
 | `tools/spmcli.mjs` | Command-line client for the protocol |
 | `tools/d2xxlog/` | Hook that logs Spektrum Programmer's cable traffic (reverse-engineering aid) |
 | `docs/usb-protocol.md` | The cable protocol as far as it is known |

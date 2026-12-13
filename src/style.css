@@ -82,7 +82,9 @@ input, textarea, select {
   border-bottom: 1px solid var(--border);
   position: sticky; top: 0; z-index: 10;
 }
-.brand { display: flex; flex-direction: column; line-height: 1.15; }
+.brand { display: flex; align-items: center; gap: 0.55rem; line-height: 1.15; }
+.brand > div { display: flex; flex-direction: column; }
+.brand-logo { width: 1.9rem; height: 1.9rem; flex: none; }
 .brand strong { font-size: 1.05rem; }
 .brand .sub { color: var(--muted); font-size: 0.8rem; }
 .file-info { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }

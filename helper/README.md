@@ -13,7 +13,8 @@ first start ("More info" → "Run anyway").
 
 The helper runs as an icon in the notification area next to the clock
 (new icons start under the ^ arrow; drag it onto the taskbar to keep it
-visible). Grey means waiting, green means a page has the cable open.
+visible). It shows the SRM Editor logo, a plane with radio waves: grey
+while waiting, orange while a page has the cable open.
 Click the icon for its menu: the cable state, **Open log** and **Quit**.
 Quit powers off and releases the cable first. Starting a second copy
 only shows a message that one is already running.
@@ -29,6 +30,11 @@ spm-helper.exe                     # listens on ws://127.0.0.1:37637/ws
 spm-helper.exe -v                  # log every request and data chunk
 spm-helper.exe -allow-origin https://example.github.io   # if the editor is served from elsewhere
 ```
+
+The logo is defined once, in `logo/logo.go`. After changing it, run
+`go run ./cmd/mkassets` (or `go generate`): it rewrites the web app's
+`src/assets/logo.svg` and `rsrc_windows_amd64.syso`, the exe's icon, which
+`go build` links in. CI checks both are up to date.
 
 `GET http://127.0.0.1:37637/` returns the version, the cable state and the
 FTDI device list as JSON.

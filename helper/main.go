@@ -13,6 +13,8 @@
 // tray_windows.go. Log output goes to %LOCALAPPDATA%\spm-helper\spm-helper.log.
 package main
 
+//go:generate go run ./cmd/mkassets
+
 import (
 	"encoding/base64"
 	"encoding/json"
@@ -336,6 +338,7 @@ func serveWS(w http.ResponseWriter, r *http.Request) {
 func init() { runtime.LockOSThread() }
 
 func main() {
+	setDPIAware()
 	setupConsole()
 	flag.Parse()
 	if err := loadD2XX(); err != nil {

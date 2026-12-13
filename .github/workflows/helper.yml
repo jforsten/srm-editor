@@ -43,6 +43,15 @@ jobs:
           fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
 
+      - name: Logo files up to date
+        working-directory: helper
+        env:
+          GOOS: ''
+          GOARCH: ''
+        run: |
+          go run ./cmd/mkassets -check
+          go test ./logo
+
       - name: Vet
         working-directory: helper
         run: go vet ./... # also type-checks the tests; they need Windows to run (go test locally)
@@ -81,7 +90,7 @@ jobs:
           Windows helper that lets the SRM Editor web page use the Spektrum USB programmer cable.
 
           1. Install Spektrum Programmer once (it provides the FTDI driver the helper uses).
-          2. Download `spm-helper.exe` and double-click it (no installer). It runs as an icon next to the clock (look under the ^ arrow); grey = waiting, green = cable in use. Its menu has **Open log** and **Quit**.
+          2. Download `spm-helper.exe` and double-click it (no installer). It runs as an icon next to the clock (look under the ^ arrow); grey = waiting, orange = cable in use. Its menu has **Open log** and **Quit**.
           3. Close Spektrum Programmer (only one program can use the cable at a time), open the editor and click **Receiver…**.
 
           The exe is not code-signed, so Windows SmartScreen may warn on first start ("More info" → "Run anyway").
