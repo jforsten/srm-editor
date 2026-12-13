@@ -69,6 +69,7 @@ const connectBlocked = computed(() => {
   if (kind.value === 'helper') {
     if (helper.value?.state === 'absent') return 'Start spm-helper first.'
     if (helper.value?.state === 'refused') return 'spm-helper does not accept this page.'
+    if (helper.value?.state === 'blocked') return 'The browser blocks local network access for this page.'
   }
   return ''
 })
@@ -229,6 +230,11 @@ const title = (c) => (c.name ? sectionTitle(c.name) : `Section ${c.index}`)
           <p v-else-if="helper.state === 'refused'" class="rp-note warn">
             spm-helper is running but does not accept this page ({{ origin }}). Update spm-helper, or start
             it with <code>-allow-origin {{ origin }}</code>.
+          </p>
+          <p v-else-if="helper.state === 'blocked'" class="rp-note warn">
+            The browser blocks this page from reaching spm-helper on this computer. Allow
+            <strong>local network access</strong> for this site (click the icon left of the address, then
+            Site settings) and reload the page.
           </p>
           <p v-else class="rp-note warn">
             spm-helper is not running. Start <code>spm-helper.exe</code>

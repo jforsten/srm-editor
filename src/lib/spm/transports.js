@@ -252,11 +252,26 @@ export function connectionChoices(platform = detectPlatform(), webUsb = WebUsbTr
   return webUsb ? ['webusb'] : []
 }
 
+// Chrome 142+ asks before a public website may reach programs on this
+// computer (127.0.0.1). 'granted' | 'prompt' | 'denied', or null where the
+// browser has no such permission (older browsers, pages served from localhost
+// are never restricted).
+export async function localAccessPermission() {
+  if (typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return null
+  for (const name of ['loopback-network', 'local-network-access']) {
+    try { return (await navigator.permissions.query({ name })).state } catch { /* unknown name here */ }
+  }
+  return null
+}
+
 // Ask spm-helper for its status (GET /) without opening the cable.
 //   { state: 'running', info }  info = { version, cable, autostart, devices: [{ serial, description, opened }] }
 //   { state: 'refused' }        it answers, but not to this page's origin (see -allow-origin)
+//   { state: 'blocked' }        the browser does not let this page reach local programs
+//                               (Chrome's "local network access" permission is denied)
 //   { state: 'absent' }         nothing listening
 export async function probeHelper(url = HELPER_HTTP, timeoutMs = 1500) {
+  if ((await localAccessPermission()) === 'denied') return { state: 'blocked' }
   const get = (opts = {}) => fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(timeoutMs), ...opts })
   try {
     const r = await get()
