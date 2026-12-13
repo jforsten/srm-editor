@@ -45,12 +45,12 @@ jobs:
 
       - name: Vet
         working-directory: helper
-        run: go vet ./...
+        run: go vet ./... # also type-checks the tests; they need Windows to run (go test locally)
 
       - name: Build
         working-directory: helper
         run: |
-          go build -trimpath -ldflags "-s -w -X main.version=${{ steps.ver.outputs.version }}" -o ../dist/spm-helper.exe .
+          go build -trimpath -ldflags "-s -w -H=windowsgui -X main.version=${{ steps.ver.outputs.version }}" -o ../dist/spm-helper.exe .
           cd ../dist
           sha256sum spm-helper.exe > SHA256SUMS.txt
           cat SHA256SUMS.txt
@@ -81,7 +81,7 @@ jobs:
           Windows helper that lets the SRM Editor web page use the Spektrum USB programmer cable.
 
           1. Install Spektrum Programmer once (it provides the FTDI driver the helper uses).
-          2. Download `spm-helper.exe` and run it. It listens on `ws://127.0.0.1:37637/ws`.
+          2. Download `spm-helper.exe` and double-click it (no installer). It runs as an icon next to the clock (look under the ^ arrow); grey = waiting, green = cable in use. Its menu has **Open log** and **Quit**.
           3. Close Spektrum Programmer (only one program can use the cable at a time), open the editor and click **Receiver…**.
 
           The exe is not code-signed, so Windows SmartScreen may warn on first start ("More info" → "Run anyway").

@@ -8,6 +8,9 @@
 // stream of received bytes) over a WebSocket on 127.0.0.1. The Spektrum
 // protocol itself lives in the web app, which uses exactly the same
 // operations over WebUSB on Linux, macOS and Android.
+//
+// It runs as a notification-area (tray) icon without a console window; see
+// tray_windows.go. Log output goes to %LOCALAPPDATA%\spm-helper\spm-helper.log.
 package main
 
 import (
@@ -19,6 +22,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -75,6 +79,7 @@ type request struct {
 
 type session struct {
 	ws       *wsConn
+	origin   string // web page that connected ("" for local programs)
 	mu       sync.Mutex
 	dev      *Ftdi
 	serial   string
@@ -156,6 +161,22 @@ func (s *session) closeDevice(applySafe bool) {
 	}
 	ownersMu.Unlock()
 	log.Printf("closed %s", serial)
+	trayRefresh()
+}
+
+// closeAllSessions powers off and closes every open cable (on Quit and at
+// Windows logoff), and disconnects the pages so they notice.
+func closeAllSessions() {
+	ownersMu.Lock()
+	list := make([]*session, 0, len(owners))
+	for _, s := range owners {
+		list = append(list, s)
+	}
+	ownersMu.Unlock()
+	for _, s := range list {
+		s.closeDevice(true)
+		s.ws.Close()
+	}
 }
 
 func (s *session) device() (*Ftdi, error) {
@@ -219,6 +240,7 @@ func (s *session) handle(r request) {
 		s.mu.Unlock()
 		go s.readLoop(dev, stop)
 		log.Printf("opened %s", serial)
+		trayRefresh()
 		s.reply(r.ID, map[string]any{"serial": serial}, nil)
 	case "close":
 		s.closeDevice(false)
@@ -290,7 +312,7 @@ func serveWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	log.Printf("client connected (origin %q)", origin)
-	s := &session{ws: ws}
+	s := &session{ws: ws, origin: origin}
 	defer func() {
 		s.closeDevice(true)
 		ws.Close()
@@ -310,10 +332,14 @@ func serveWS(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// The tray's window and message loop must stay on the main OS thread.
+func init() { runtime.LockOSThread() }
+
 func main() {
+	setupConsole()
 	flag.Parse()
 	if err := loadD2XX(); err != nil {
-		log.Fatalf("cannot load ftd2xx.dll (install Spektrum Programmer or the FTDI D2XX driver): %v", err)
+		fatal(fmt.Sprintf("Cannot load ftd2xx.dll: %v\n\nInstall Spektrum Programmer (or FTDI's D2XX driver) first.", err))
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/ws", serveWS)
@@ -327,7 +353,8 @@ func main() {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		l, err := ftList()
-		st := map[string]any{"name": "spm-helper", "version": version}
+		_, cable := cableState()
+		st := map[string]any{"name": "spm-helper", "version": version, "cable": cable}
 		if err != nil {
 			st["error"] = err.Error()
 		} else {
@@ -337,8 +364,15 @@ func main() {
 	})
 	ln, err := net.Listen("tcp", *addr)
 	if err != nil {
-		log.Fatalf("listen %s: %v (is spm-helper already running?)", *addr, err)
+		fatal(fmt.Sprintf("Cannot listen on %s: %v\n\nspm-helper is probably already running: look for its icon next to the clock (it may be under the ^ arrow).", *addr, err))
 	}
+	startLogFile()
 	log.Printf("spm-helper %s listening on ws://%s/ws", version, *addr)
-	log.Fatal(http.Serve(ln, mux))
+	go func() {
+		err := http.Serve(ln, mux)
+		fatal(fmt.Sprintf("Server stopped: %v", err))
+	}()
+	runTray() // returns after Quit
+	closeAllSessions()
+	log.Printf("stopped")
 }

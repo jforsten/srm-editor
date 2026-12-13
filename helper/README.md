@@ -7,15 +7,31 @@ nothing else needs installing, and Spektrum Programmer keeps working.
 Only one of the two programs can use the cable at a time.
 
 Ready-built `spm-helper.exe` files are on the repository's Releases page
-(tags `helper-v…`). They are not code-signed, so SmartScreen may warn on
-first start. To build it yourself:
+(tags `helper-v…`). There is no installer: save the exe anywhere and
+double-click it. They are not code-signed, so SmartScreen may warn on
+first start ("More info" → "Run anyway").
+
+The helper runs as an icon in the notification area next to the clock
+(new icons start under the ^ arrow; drag it onto the taskbar to keep it
+visible). Grey means waiting, green means a page has the cable open.
+Click the icon for its menu: the cable state, **Open log** and **Quit**.
+Quit powers off and releases the cable first. Starting a second copy
+only shows a message that one is already running.
+
+The log is `%LOCALAPPDATA%\spm-helper\spm-helper.log`, emptied at each
+start. Started from a command prompt, the helper also prints the log there.
+
+To build it yourself (Go 1.21+, standard library only):
 
 ```
-go build -o spm-helper.exe .       # Go 1.21+, standard library only
+go build -ldflags -H=windowsgui -o spm-helper.exe .   # without -H=windowsgui a console window opens too
 spm-helper.exe                     # listens on ws://127.0.0.1:37637/ws
 spm-helper.exe -v                  # log every request and data chunk
 spm-helper.exe -allow-origin https://example.github.io   # if the editor is served from elsewhere
 ```
+
+`GET http://127.0.0.1:37637/` returns the version, the cable state and the
+FTDI device list as JSON.
 
 The helper is deliberately simple. It exposes raw FTDI operations as JSON
 messages over a WebSocket: `list`, `open`, `setBaud`, `setLine`,

@@ -221,7 +221,8 @@ The cable powers the receiver, so no flight battery may be connected.
 How the browser reaches the cable:
 
 - **Windows**: download `spm-helper.exe` from the repository's Releases
-  (tags `helper-v…`) and run it, or build it yourself (see
+  (tags `helper-v…`) and double-click it; no installer. It runs as a tray
+  icon next to the clock (Quit is in its menu). Or build it yourself (see
   `helper/README.md`). It uses the FTDI driver that Spektrum Programmer
   installed, so both programs keep working; close one before using the
   other.
