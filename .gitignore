@@ -22,3 +22,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Compiled helper and RE tools (build from source, see helper/README.md and tools/d2xxlog/README.md)
+helper/*.exe
+tools/d2xxlog/*.dll
+tools/d2xxlog/*.exe
+tools/d2xxlog/*.obj
+tools/d2xxlog/*.lib
+tools/d2xxlog/*.exp

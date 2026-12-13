@@ -3,6 +3,7 @@ import { computed, markRaw, onBeforeUnmount, onMounted, provide, reactive, ref, 
 import FieldEditor from './components/FieldEditor.vue'
 import HexView from './components/HexView.vue'
 import ModelMeta from './components/ModelMeta.vue'
+import ReceiverPanel from './components/ReceiverPanel.vue'
 import { decodeSrmBytes, encodeSrmText, loadSrm, RESERVED, saveSrm, sectionBytes } from './lib/srm.js'
 import { BLOB_INFO, GROUP_ORDER, SECTION_INFO, sectionTitle } from './lib/labels.js'
 
@@ -22,6 +23,12 @@ const showHex = ref(false)
 const loadError = ref('')
 const dragging = ref(false)
 const saveNote = ref('')
+const showReceiver = ref(false)
+const receiverUsed = ref(false) // keep the panel mounted once opened, so the connection survives hiding it
+function toggleReceiver() {
+  showReceiver.value = !showReceiver.value
+  receiverUsed.value = true
+}
 
 const META_KEYS = ['name', 'notes', 'image', 'serialNumber']
 
@@ -321,6 +328,7 @@ const fmt = (v) => (typeof v === 'string' ? JSON.stringify(v.length > 40 ? v.sli
           Open .srm…
           <input type="file" accept=".srm,application/json" hidden @change="onPick" />
         </label>
+        <button :class="{ active: showReceiver }" @click="toggleReceiver">Receiver…</button>
         <button v-if="model" :disabled="!isDirty" @click="resetAll">Revert all</button>
         <button v-if="model" class="primary" @click="save">Save .srm</button>
       </div>
@@ -435,6 +443,13 @@ const fmt = (v) => (typeof v === 'string' ? JSON.stringify(v.length > 40 ? v.sli
         </template>
       </main>
     </div>
+
+    <aside v-if="receiverUsed" v-show="showReceiver" class="receiver-drawer">
+      <ReceiverPanel
+        :model="model" :stats="sectionStats" :dirty="isDirty"
+        @open="(text, name) => open(text, name)" @close="showReceiver = false"
+      />
+    </aside>
 
     <footer class="footer">
       Codec based on the schema embedded in Spektrum Programmer; schema parser ported from

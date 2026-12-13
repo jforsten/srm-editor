@@ -58,6 +58,14 @@ saves byte-for-byte identical (`npm run verify` checks this).
 | `src/components/ModelLayout.vue`, `AircraftLayout.vue` | Model setup: surface layout picture, port table, gallery |
 | `src/lib/surfaces.js` | Reads the surface layout from the port weights |
 | `src/lib/view3d.js` | Shared 3D view and airplane outlines for the pictures |
+| `src/components/ReceiverPanel.vue` | Receiver panel: connect, read into editor, write with review and verify |
+| `src/lib/spm/protocol.js` | Spektrum cable protocol: frames, power, identify, read/write/save |
+| `src/lib/spm/transports.js` | Cable transports: spm-helper (Windows) and WebUSB (other systems) |
+| `src/lib/spm/session.js` | Read a receiver into `.srm` text; plan and verify a write |
+| `helper/` | `spm-helper.exe`: Windows bridge to FTDI's D2XX driver (Go, standard library only) |
+| `tools/spmcli.mjs` | Command-line client for the protocol |
+| `tools/d2xxlog/` | Hook that logs Spektrum Programmer's cable traffic (reverse-engineering aid) |
+| `docs/usb-protocol.md` | The cable protocol as far as it is known |
 
 The version 0x04 schema text in the exe leaves out one C alignment byte, in
 `cpSettings` before the 16-bit `outputScaler`. Spektrum's own `sectionData`
@@ -193,6 +201,37 @@ The receiver stores no wing or tail type. Each output port in
 - **Test files:** they contain 124 normal, 7 dual-aileron and 2 delta
   layouts. The drawings are the editor's own; DSMTools' `wt_*` / `tt_*`
   images were used only as a guide to which layouts exist.
+
+### Direct receiver access (USB programmer)
+
+The **Receiver…** button reads and writes an AR637T-family receiver through
+the Spektrum USB programmer cable (SPMA3065), without Spektrum Programmer.
+The cable powers the receiver, so no flight battery may be connected.
+
+- **Read into editor**: reads all 13 sections (about 2 s) and opens them
+  as an `.srm`, identical to what Spektrum Programmer stores, apart from
+  the model picture.
+- **Write editor to receiver…**: reads the receiver, lists the sections
+  that differ from the editor, and after confirmation writes only those.
+  It then saves them to flash and reads them back to verify. The file
+  must have the receiver's product code and section sizes.
+- **Disconnect** powers the receiver off and releases the cable.
+
+How the browser reaches the cable:
+
+- **Windows**: start `helper/spm-helper.exe` (see `helper/README.md`). It
+  uses the FTDI driver that Spektrum Programmer installed, so both
+  programs keep working; close one before using the other.
+- **Linux, macOS, Android**: WebUSB in Chrome or Edge, no helper. On Linux
+  the user needs access to the USB device (a udev rule for 0403:7C48).
+  The WebUSB path is written but **not yet tested on real hardware**.
+
+The protocol (frames, power control, commands) is described in
+`docs/usb-protocol.md`. It was worked out by logging Spektrum Programmer's
+own driver calls with `tools/d2xxlog`. Read, write, save and power control
+are verified on a real AR637T+. The section CRCs the receiver reports are
+not used, because their algorithm is unknown; the editor compares bytes
+instead.
 
 ### Saving
 

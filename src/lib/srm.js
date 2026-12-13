@@ -391,6 +391,42 @@ export function loadSrm(text) {
   return { doc, sections, warnings, legacy: false, style, source: text }
 }
 
+/**
+ * The parameterVersion whose schema fits a list of section sizes (as a
+ * receiver reports them), or null. Every block must fit its section.
+ */
+export function versionForSections(sizes) {
+  for (const [v, blocks] of Object.entries(SCHEMAS)) {
+    if (blocks.length === sizes.length && blocks.every((b, i) => b.size <= sizes[i])) return Number(v)
+  }
+  return null
+}
+
+/**
+ * Build .srm text from raw section bytes read off a receiver, in the same
+ * layout Spektrum Programmer writes (Qt JSON, sorted keys, uppercase hex,
+ * sectionData regenerated from the raw bytes).
+ */
+export function buildSrm({ deviceProductCode, parameterVersion, serialNumber = '', name = 'Receiver', notes = '', sections }) {
+  const blocks = SCHEMAS[parameterVersion]
+  const hex2 = (v) => '0x' + v.toString(16).padStart(2, '0')
+  const doc = {
+    deviceProductCode: hex2(deviceProductCode),
+    name,
+    notes,
+    parameterVersion: hex2(parameterVersion),
+    rawSectionData: {},
+    serialNumber,
+  }
+  if (blocks) doc.sectionData = {}
+  sections.forEach((bytes, i) => {
+    doc.rawSectionData[String(i)] = bytesToHex(bytes)
+    const block = blocks?.[i]
+    if (block && bytes.length >= block.size) doc.sectionData[block.name] = toSectionData(block, decodeSection(block, bytes))
+  })
+  return toQtJson(doc)
+}
+
 /** Current bytes of a section (re-encoded from its decoded value if it has a schema). */
 export function sectionBytes(section) {
   if (section.block) return encodeSection(section.block, section.value, section.original)
