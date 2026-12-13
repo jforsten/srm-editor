@@ -15,9 +15,19 @@ The helper runs as an icon in the notification area next to the clock
 (new icons start under the ^ arrow; drag it onto the taskbar to keep it
 visible). It shows the SRM Editor logo, a plane with radio waves: grey
 while waiting, orange while a page has the cable open.
-Click the icon for its menu: the cable state, **Open log** and **Quit**.
-Quit powers off and releases the cable first. Starting a second copy
-only shows a message that one is already running.
+Click the icon for its menu: the cable state, **Start with Windows**,
+**Open log** and **Quit**. Quit powers off and releases the cable first.
+Starting a second copy only shows a message that one is already running.
+
+**Start with Windows** (a checkmark) adds the helper to your sign-in
+programs: a `spm-helper` value in
+`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, also listed in Task
+Manager → Startup apps. No admin rights needed; untick to remove it. It
+starts this exe with `-autostart` (no start-up notification) and the
+options it was started with. Leaving the helper running does not get in
+the way of Spektrum Programmer: the helper only opens the cable while an
+editor page is connected. Move the exe somewhere permanent first; if you
+move it later, tick the option again.
 
 The log is `%LOCALAPPDATA%\spm-helper\spm-helper.log`, emptied at each
 start. Started from a command prompt, the helper also prints the log there.
@@ -36,8 +46,8 @@ The logo is defined once, in `logo/logo.go`. After changing it, run
 `src/assets/logo.svg` and `rsrc_windows_amd64.syso`, the exe's icon, which
 `go build` links in. CI checks both are up to date.
 
-`GET http://127.0.0.1:37637/` returns the version, the cable state and the
-FTDI device list as JSON.
+`GET http://127.0.0.1:37637/` returns the version, the cable state, whether
+Start with Windows is on, and the FTDI device list as JSON.
 
 The helper is deliberately simple. It exposes raw FTDI operations as JSON
 messages over a WebSocket: `list`, `open`, `setBaud`, `setLine`,

@@ -38,6 +38,7 @@ var (
 	allowOrigins  = flag.String("allow-origin", "", "extra allowed web origins, comma separated (e.g. https://example.github.io)")
 	allowAnyOrig  = flag.Bool("allow-any-origin", false, "accept any web origin (debugging only)")
 	verbose       = flag.Bool("v", false, "log every request and data chunk")
+	autostart     = flag.Bool("autostart", false, "started by Windows at sign-in (Start with Windows): no start-up notification")
 	spektrumIDHex = uint32(0x04037c48)
 )
 
@@ -357,7 +358,7 @@ func main() {
 		w.Header().Set("Content-Type", "application/json")
 		l, err := ftList()
 		_, cable := cableState()
-		st := map[string]any{"name": "spm-helper", "version": version, "cable": cable}
+		st := map[string]any{"name": "spm-helper", "version": version, "cable": cable, "autostart": autostartEnabled()}
 		if err != nil {
 			st["error"] = err.Error()
 		} else {

@@ -76,6 +76,7 @@ const (
 
 	mfString       = 0x0000
 	mfGrayed       = 0x0001
+	mfChecked      = 0x0008
 	mfSeparator    = 0x0800
 	tpmRightButton = 0x0002
 	tpmReturnCmd   = 0x0100
@@ -87,8 +88,9 @@ const (
 	mbIconInfo      = 0x40
 	mbSetForeground = 0x10000
 
-	cmdOpenLog = 1
-	cmdQuit    = 2
+	cmdOpenLog   = 1
+	cmdQuit      = 2
+	cmdAutostart = 3
 )
 
 type notifyIconData struct {
@@ -335,6 +337,11 @@ func showMenu(h uintptr) {
 	add(mfString|mfGrayed, 0, "spm-helper "+version)
 	add(mfString|mfGrayed, 0, state)
 	add(mfSeparator, 0, "")
+	autoFlags := uintptr(mfString)
+	if autostartEnabled() {
+		autoFlags |= mfChecked
+	}
+	add(autoFlags, cmdAutostart, "Start with Windows")
 	if logPath != "" {
 		add(mfString, cmdOpenLog, "Open log")
 	}
@@ -346,6 +353,14 @@ func showMenu(h uintptr) {
 	pPostMessageW.Call(h, wmNull, 0, 0)
 	pDestroyMenu.Call(m)
 	switch cmd {
+	case cmdAutostart:
+		on := !autostartEnabled()
+		if err := setAutostart(on); err != nil {
+			log.Printf("start with Windows: %v", err)
+			messageBox("Could not change Start with Windows: "+err.Error(), mbOK|mbIconError)
+		} else {
+			log.Printf("start with Windows: %v", on)
+		}
 	case cmdOpenLog:
 		pShellExecuteW.Call(h, uintptr(unsafe.Pointer(u16("open"))), uintptr(unsafe.Pointer(u16(logPath))), 0, 0, 1)
 	case cmdQuit:
@@ -407,8 +422,10 @@ func runTray() {
 	_, text := cableState()
 	trayTip = "spm-helper " + version + "\n" + text
 	notify(h, nimAdd, 0, "", "")
-	notify(h, nimModify, nifInfo, "The SRM Editor can now use the Spektrum programmer cable. Right-click this icon to quit.",
-		"spm-helper is running")
+	if !*autostart { // no notification at every sign-in
+		notify(h, nimModify, nifInfo, "The SRM Editor can now use the Spektrum programmer cable. Click this icon for its menu.",
+			"spm-helper is running")
+	}
 	trayHwnd.Store(h)
 
 	var m msg
