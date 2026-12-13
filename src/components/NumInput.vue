@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { TYPE_RANGE } from '../lib/srm.js'
-import { fieldEnum, isChannelLike, showsHex } from '../lib/labels.js'
+import { fieldEnum, fieldNote, isChannelLike, showsHex } from '../lib/labels.js'
 
 // Edits parent[k] in place; `orig` is the value when the file was opened.
 // Fields with named values (see fieldEnum) are shown as a drop-down.
@@ -63,6 +63,8 @@ const title = computed(() => {
   const parts = [`${props.type}, ${range.value[0]}..${range.value[1]}`]
   if (named.value) parts.push(`stored value ${value.value}`)
   if (named.value?.note) parts.push(named.value.note)
+  const note = fieldNote(props.path)
+  if (note) parts.push(note)
   if (showsHex(props.name)) parts.push(`hex 0x${(value.value >>> 0).toString(16).toUpperCase()}`)
   if (!named.value && isChannelLike(props.name)) parts.push('255 = not assigned')
   if (changed.value) {

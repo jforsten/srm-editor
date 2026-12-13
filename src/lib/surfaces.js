@@ -12,6 +12,12 @@
 // Which port of a pair is left or right is not stored either; the usual
 // Spektrum port order is assumed (as in DSMTools' plane setup defaults).
 // Flaps have no gyro axis, so they cannot be seen in the file.
+//
+// The layout is named with the Wing type and Tail type a Spektrum transmitter
+// offers on its Aircraft Type screen (Normal, Dual Aileron, Elevon, V-Tail,
+// Taileron, …), so the picture can be matched to the model's setup there.
+// cpSettings.modelType does not hold it: it is 0 in all 133 receiver test
+// files, whatever their layout.
 
 export function surfaceRoles(surfaceSettings) {
   const list = Array.isArray(surfaceSettings) ? surfaceSettings : Object.values(surfaceSettings ?? {})
@@ -41,37 +47,44 @@ export function detectLayout(surfaceSettings) {
     }
   }
 
+  // label: the transmitter's Wing type / Tail type name (or a plain
+  // description where there is none); kind: how the picture is drawn.
   let wing, tail
   if (rp.length && !ail.length) {
-    wing = { kind: 'delta', label: 'Delta / elevons' }
+    wing = { kind: 'delta', label: 'Elevon' }
     pair(rp, 'elevon', 'mix', false)
   } else {
-    wing = ail.length >= 2 ? { kind: 'dual', label: 'Dual ailerons' }
-      : ail.length === 1 ? { kind: 'single', label: 'Single aileron' }
+    wing = ail.length >= 2 ? { kind: 'dual', label: 'Dual Aileron' }
+      : ail.length === 1 ? { kind: 'single', label: 'Normal' }
         : { kind: 'none', label: 'No ailerons' }
     pair(ail, 'aileron', 'roll', true)
   }
 
   if (py.length) {
-    tail = { kind: 'vtail', label: 'V-tail' }
+    tail = { kind: 'vtail', label: 'V-Tail' }
     pair(py, 'ruddervator', 'mix', false)
   } else if (wing.kind === 'delta') {
-    tail = rud.length ? { kind: 'fin', label: 'Rudder only' } : { kind: 'none', label: 'No tail' }
+    tail = rud.length ? { kind: 'fin', label: 'Rudder only' } : { kind: 'none', label: 'None' }
   } else if (rp.length) {
-    tail = { kind: 'taileron', label: 'Tailerons' }
+    tail = { kind: 'taileron', label: rud.length >= 2 ? 'Taileron + Dual Rudder' : 'Taileron' }
     pair(rp, 'elevator', 'mix', true)
   } else {
     const dualEle = ele.length >= 2, dualRud = rud.length >= 2
-    tail = dualEle && dualRud ? { kind: 'normal', label: 'Dual elevators, dual rudders' }
-      : dualEle ? { kind: 'normal', label: 'Dual elevators' }
-        : dualRud ? { kind: 'normal', label: 'Dual rudders' }
-          : ele.length || rud.length ? { kind: 'normal', label: 'Normal tail' } : { kind: 'normal', label: 'No tail surfaces' }
+    tail = dualEle && dualRud ? { kind: 'normal', label: 'Dual Rudder + Dual Elevator' }
+      : dualEle ? { kind: 'normal', label: 'Dual Elevator' }
+        : dualRud ? { kind: 'normal', label: 'Dual Rudder' }
+          : ele.length && rud.length ? { kind: 'normal', label: 'Normal' }
+            : rud.length ? { kind: 'normal', label: 'Rudder only' }
+              : ele.length ? { kind: 'normal', label: 'Elevator only' } : { kind: 'normal', label: 'None' }
     pair(ele, 'elevator', 'pitch', true)
   }
   if (tail.kind !== 'vtail') pair(rud, rud.length >= 2 ? 'twin-rudder' : 'rudder', 'yaw', false)
 
-  return { wing, tail, motor, surfaces, odd, ports }
+  return { wing, tail, motor, surfaces, odd, ports, type: layoutType(wing, tail) }
 }
+
+// "Wing: … · Tail: …", the key that links a file to an example layout.
+export const layoutType = (wing, tail) => `Wing: ${wing.label} · Tail: ${tail.label}`
 
 export const ROLE_LABEL = { roll: 'Roll', pitch: 'Pitch', yaw: 'Yaw', mix: 'Mixed' }
 export const PART_LABEL = {
@@ -80,16 +93,19 @@ export const PART_LABEL = {
 }
 
 // Example port assignments for the configurations the editor recognises
-// (port order as in DSMTools' plane setup defaults).
+// (port order as in DSMTools' plane setup defaults). Their names come from
+// detectLayout, so a file and its example always carry the same name.
 const ex = (rows) => rows.map(([t, r, p, y]) => ({ throttleWeight: t, axisWeight: [r, p, y] }))
 const T = [100, 0, 0, 0], R = [0, 100, 0, 0], P = [0, 0, 100, 0], Y = [0, 0, 0, 100], O = [0, 0, 0, 0]
 const RP = [0, 100, 100, 0], PY = [0, 0, 100, 100]
 export const EXAMPLE_LAYOUTS = [
-  { name: 'Normal', surfaces: ex([T, R, P, Y]) },
-  { name: 'Dual ailerons', surfaces: ex([T, R, P, Y, O, R]) },
-  { name: 'Delta / elevons', surfaces: ex([T, RP, RP, Y]) },
-  { name: 'V-tail', surfaces: ex([T, R, PY, PY]) },
-  { name: 'Tailerons', surfaces: ex([T, R, RP, Y, RP]) },
-  { name: 'Dual elevators', surfaces: ex([T, R, P, Y, P]) },
-  { name: 'Dual rudders', surfaces: ex([T, R, P, Y, Y]) },
-]
+  ex([T, R, P, Y]),
+  ex([T, R, P, Y, O, R]),
+  ex([T, RP, RP]),
+  ex([T, RP, RP, Y]),
+  ex([T, R, PY, PY]),
+  ex([T, R, P, Y, O, R, P]),
+  ex([T, R, RP, Y, RP]),
+  ex([T, R, P, Y, P]),
+  ex([T, R, P, Y, Y]),
+].map((surfaces) => ({ surfaces, layout: detectLayout(surfaces) }))

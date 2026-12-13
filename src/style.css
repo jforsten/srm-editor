@@ -285,20 +285,29 @@ table.grid .num select { width: 7.6rem; }
 .model-layout { margin-bottom: 1rem; }
 .model-layout-main { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.6rem 1.2rem; }
 .model-layout-main > div { flex: 1 1 20rem; }
-.model-layout-title { font-weight: 600; margin-bottom: 0.4rem; }
+.model-type { display: flex; gap: 1.6rem; margin-bottom: 0.3rem; }
+.model-type > div { display: flex; flex-direction: column; }
+.model-type span { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.model-type b { font-size: 1.15rem; }
+.model-type + .model-layout-note { margin: 0 0 0.6rem; }
 .model-layout-ports { border-collapse: collapse; font-size: 0.85rem; }
 .model-layout-ports th { text-align: left; font-family: var(--mono); padding: 0.1rem 0.6rem 0.1rem 0; }
 .model-layout-ports td { padding: 0.1rem 0.8rem 0.1rem 0; }
 .model-layout-note { font-size: 0.8rem; margin: 0.5rem 0 0; max-width: 36rem; }
 .swatch { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 2px; margin: 0 0.3rem -0.05rem 0.15rem; background: var(--muted); }
 .model-layout-all { margin-top: 0.5rem; }
-.model-layout-all > summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
+.model-layout-caption { font-size: 0.8rem; max-width: 48rem; }
 .model-layout-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.4rem; margin-top: 0.5rem; }
 .model-layout-grid .tile {
   display: flex; flex-direction: column; align-items: center; gap: 0.1rem; padding: 0.3rem;
   border: 1px solid var(--border); border-radius: 6px; color: var(--muted); font-size: 0.75rem;
 }
+.model-layout-grid .tile { position: relative; }
 .model-layout-grid .tile.active { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.model-layout-grid .tile-badge {
+  position: absolute; top: 0.25rem; left: 0.3rem; font-size: 0.65rem; font-weight: 600;
+  color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em;
+}
 
 .layout-icon { width: 100%; max-width: 10rem; height: auto; display: block; }
 .layout-icon.big { width: 20rem; max-width: 100%; }

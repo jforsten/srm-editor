@@ -209,6 +209,18 @@ export function fieldEnum(path) {
   return ENUM_RULES.find((r) => r.test.test(path)) ?? null
 }
 
+// Notes for fields whose values are not known well enough to name.
+const FIELD_NOTES = [
+  {
+    test: /^cpSettings\.modelType$/,
+    note: 'Not the wing or tail type: 0 in all of Spektrum\'s receiver files, whatever the layout. The layout (Wing type / Tail type) is read from the surface table; see the picture above.',
+  },
+]
+export function fieldNote(path) {
+  if (!path || path.includes(':')) return null
+  return FIELD_NOTES.find((r) => r.test.test(path))?.note ?? null
+}
+
 // Per-flight-mode feature flags (generalStabilitySettings.stabilityFeatures).
 // The bits follow the order of the receiver's F-Mode Setup menu.
 export const FEATURE_FLAGS = [

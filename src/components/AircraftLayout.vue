@@ -84,7 +84,7 @@ const scene = computed(() => {
 </script>
 
 <template>
-  <svg class="layout-icon" viewBox="-8.2 -7.6 16.9 12.9" role="img" :aria-label="`${layout.wing.label}, ${layout.tail.label}`">
+  <svg class="layout-icon" viewBox="-8.2 -7.6 16.9 12.9" role="img" :aria-label="layout.type">
     <polygon v-for="(b, i) in scene.base" :key="`b${i}`" class="plane" :points="b" />
     <polygon v-for="s in scene.flat" :key="s.key" :class="['surf', s.cls]" :points="s.points" />
     <template v-if="scene.prop">

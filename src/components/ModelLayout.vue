@@ -1,8 +1,9 @@
 <script setup>
 // Model setup: the control-surface layout read from cpSettings.surfaceSettings,
-// drawn as an airplane with each surface labelled by its receiver port, plus a
-// gallery of the layouts the editor recognises. Read-only; it follows edits to
-// the surface table below.
+// named with the transmitter's Wing type / Tail type and drawn as an airplane
+// with each surface labelled by its receiver port, plus the layouts the editor
+// recognises with this model's one marked. Read-only; it follows edits to the
+// surface table below.
 import { computed } from 'vue'
 import AircraftLayout from './AircraftLayout.vue'
 import { EXAMPLE_LAYOUTS, PART_LABEL, ROLE_LABEL, detectLayout } from '../lib/surfaces.js'
@@ -32,8 +33,13 @@ const rows = computed(() => {
 })
 const hasPairs = computed(() => layout.value.surfaces.some((s) => s.side !== 'both'))
 
-const examples = EXAMPLE_LAYOUTS.map((e) => ({ name: e.name, layout: detectLayout(e.surfaces) }))
-const same = (a, b) => a.wing.label === b.wing.label && a.tail.label === b.tail.label
+const matched = computed(() => EXAMPLE_LAYOUTS.some((e) => e.layout.type === layout.value.type))
+const hasSurfaces = computed(() => layout.value.surfaces.length > 0)
+const abVariant = computed(() => {
+  const k = [layout.value.wing.kind === 'delta' && 'Elevon', layout.value.tail.kind === 'vtail' && 'V-Tail',
+    layout.value.tail.kind === 'taileron' && 'Taileron'].filter(Boolean)
+  return k.join(' and ')
+})
 </script>
 
 <template>
@@ -41,9 +47,19 @@ const same = (a, b) => a.wing.label === b.wing.label && a.tail.label === b.tail.
     <div class="model-layout-main">
       <AircraftLayout :layout="layout" class="big" />
       <div>
-        <div class="model-layout-title">
-          {{ layout.wing.label }} · {{ layout.tail.label }}
+        <div class="model-type">
+          <div><span class="muted">Wing type</span><b>{{ layout.wing.label }}</b></div>
+          <div><span class="muted">Tail type</span><b>{{ layout.tail.label }}</b></div>
         </div>
+        <p class="muted model-layout-note">
+          <template v-if="!hasSurfaces">No port has a gyro axis weight, so the layout cannot be told from this file.</template>
+          <template v-else>
+            These are the transmitter's Aircraft Type choices this layout corresponds to.
+            <template v-if="abVariant">On the transmitter {{ abVariant }} comes as A or B (the mixing direction); the file does not say which.</template>
+            <template v-if="layout.wing.kind === 'dual'">Flaperon and aileron + flap wings look the same here: flaps have no gyro axis.</template>
+            <template v-if="!matched">This combination is not one of the layouts below.</template>
+          </template>
+        </p>
         <table class="model-layout-ports">
           <tbody>
             <tr v-for="r in rows" :key="`${r.port}${r.what}`">
@@ -67,14 +83,20 @@ const same = (a, b) => a.wing.label === b.wing.label && a.tail.label === b.tail.
         </p>
       </div>
     </div>
-    <details class="model-layout-all">
-      <summary>Layouts the editor recognises</summary>
+    <div class="model-layout-all">
+      <div class="muted model-layout-caption">
+        Layouts the editor recognises, named by Wing type and Tail type<template v-if="matched">; this model's is marked</template>.
+        The <code>modelType</code> byte further down does not hold this: it is 0 in all of Spektrum's receiver files,
+        whatever the layout. The receiver keeps only the per-port weights.
+      </div>
       <div class="model-layout-grid">
-        <div v-for="e in examples" :key="e.name" :class="['tile', { active: same(e.layout, layout) }]">
+        <div v-for="e in EXAMPLE_LAYOUTS" :key="e.layout.type" :class="['tile', { active: e.layout.type === layout.type }]">
+          <span v-if="e.layout.type === layout.type" class="tile-badge">This model</span>
           <AircraftLayout :layout="e.layout" />
-          <span>{{ e.name }}</span>
+          <span><span class="muted">Wing</span> {{ e.layout.wing.label }}</span>
+          <span><span class="muted">Tail</span> {{ e.layout.tail.label }}</span>
         </div>
       </div>
-    </details>
+    </div>
   </div>
 </template>
