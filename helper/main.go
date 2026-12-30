@@ -103,6 +103,17 @@ var (
 	owners   = map[string]*session{}
 )
 
+// inUseError explains that another connection to this helper has the cable.
+// The helper only knows that connection's web origin: it can be another tab,
+// but also an earlier connection of the very page that is asking.
+func inUseError(serial, origin string) error {
+	if origin == "" {
+		return fmt.Errorf("cable %s is already in use by a local program connected to spm-helper. Close that program first", serial)
+	}
+	return fmt.Errorf("cable %s is already in use by an open connection from %s (this page or another tab). "+
+		"Press Disconnect there, or reload or close that page", serial, origin)
+}
+
 func (s *session) send(v any) {
 	b, _ := json.Marshal(v)
 	if err := s.ws.WriteText(b); err != nil && *verbose {
@@ -228,7 +239,7 @@ func (s *session) handle(r request) {
 		ownersMu.Lock()
 		if o := owners[serial]; o != nil && o != s {
 			ownersMu.Unlock()
-			s.reply(r.ID, nil, fmt.Errorf("cable %s is in use by another browser tab", serial))
+			s.reply(r.ID, nil, inUseError(serial, o.origin))
 			return
 		}
 		ownersMu.Unlock()
