@@ -6,8 +6,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import {
   HELPER_DOWNLOAD, HelperTransport, WebUsbTransport, connectionChoices, detectPlatform, probeHelper,
 } from '../lib/spm/transports.js'
-import { SpmReceiver } from '../lib/spm/protocol.js'
-import { planWrite, readReceiver, srmFromRead, writePlan } from '../lib/spm/session.js'
+import { openReceiver, planWrite, readReceiver, srmFromRead, writePlan } from '../lib/spm/session.js'
 import { sectionTitle } from '../lib/labels.js'
 
 const props = defineProps({
@@ -88,15 +87,13 @@ async function connect() {
   status.value = 'Opening the cable…'
   try {
     const t = kind.value === 'helper' ? new HelperTransport() : new WebUsbTransport()
-    if (kind.value === 'helper') await t.connect()
-    const r = new SpmReceiver(t, { log })
+    let r = null
     t.onClose = (reason) => {
       log('cable closed: ' + reason)
-      if (rx.value === r) { rx.value = null; read.value = null; state.value = 'idle'; status.value = 'Disconnected: ' + reason }
+      if (r && rx.value === r) { rx.value = null; read.value = null; state.value = 'idle'; status.value = 'Disconnected: ' + reason }
     }
-    await r.openCable()
-    status.value = 'Powering the receiver…'
-    await r.powerOn()
+    // releases the cable itself if the receiver does not come up
+    r = await openReceiver(t, { log, onStep: (s) => { status.value = s } })
     rx.value = r
     await doRead()
   } catch (e) {

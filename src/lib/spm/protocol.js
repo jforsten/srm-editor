@@ -205,14 +205,19 @@ export class SpmReceiver {
 
   // Power the receiver from the cable and wait until it has booted.
   async powerOn(timeoutMs = 3000) {
+    let timer
     const booted = new Promise((resolve, reject) => {
       this._booted = resolve
-      setTimeout(() => reject(new Error('receiver did not announce itself after power-on')), timeoutMs)
+      timer = setTimeout(() => reject(new Error('receiver did not announce itself after power-on')), timeoutMs)
     })
-    await this.t.setBitMode(POWER_ON.mask, POWER_ON.mode)
-    this.powered = true
-    await booted
-    this._booted = null
+    try {
+      this.powered = true // set first, so close() powers off even if the next call fails
+      await this.t.setBitMode(POWER_ON.mask, POWER_ON.mode)
+      await booted
+    } finally {
+      clearTimeout(timer)
+      this._booted = null
+    }
     await sleep(200)
     this.startKeepAlive()
   }

@@ -1,7 +1,25 @@
 // High-level receiver operations for the web app: read a receiver into .srm
 // text, and work out / perform a write of an open model.
 import { buildSrm, versionForSections } from '../srm.js'
-import { hex, sectionCrc } from './protocol.js'
+import { SpmReceiver, hex, sectionCrc } from './protocol.js'
+
+// Claim the cable and power the receiver. If any step fails, power off and
+// release the cable again before throwing: a half-open connection would keep
+// the cable claimed (spm-helper then refuses the next Connect as "in use")
+// and could leave the receiver powered.
+export async function openReceiver(transport, opts = {}) {
+  const rx = new SpmReceiver(transport, opts)
+  try {
+    if (transport.connect) await transport.connect() // spm-helper's WebSocket
+    await rx.openCable()
+    opts.onStep?.('Powering the receiver…')
+    await rx.powerOn()
+    return rx
+  } catch (e) {
+    try { await rx.close() } catch { /* already gone */ }
+    throw e
+  }
+}
 
 // identify (0x01) reply, 11 bytes. Byte 4 is the deviceProductCode (0x83 on
 // an AR637T+, which matches the .srm files). The other bytes are not decoded yet.
